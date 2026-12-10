@@ -66,6 +66,8 @@
 "Checks failing since %@" = "Checks failing since %@";
 "Up for %@" = "Up for %@";
 "Up for less than a minute" = "Up for less than a minute";
+"Under maintenance for %@" = "Under maintenance for %@";
+"Under maintenance for less than a minute" = "Under maintenance for less than a minute";
 "Down for %@" = "Down for %@";
 "Down for less than a minute" = "Down for less than a minute";
 "Last updated %@" = "Last updated %@";

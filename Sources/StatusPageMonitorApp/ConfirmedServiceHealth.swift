@@ -9,7 +9,8 @@ enum HealthTransition {
 }
 
 struct ServiceHealthPeriod: Equatable {
-    let isOperational: Bool
+    enum State { case up, down, maintenance }
+    let state: State
     let startedAt: Date
 }
 
@@ -24,6 +25,7 @@ struct ConfirmedServiceHealth {
     private var lastOK: [String: Date]
     private var firstKO: [String: Date]
     private var lastKO: [String: Date]
+    private var maintenanceStart: [String: Date] = [:]
 
     init(defaults: UserDefaults) {
         self.defaults = defaults
@@ -32,6 +34,7 @@ struct ConfirmedServiceHealth {
         lastOK = legacyOK.mapValues(Date.init(timeIntervalSince1970:))
         firstOK = [:]
         if let saved = defaults.dictionary(forKey: Self.periodsKey) as? [String: [String: Date]] {
+            maintenanceStart = saved["maintenance"] ?? [:]
             up = saved["up"] ?? [:]
             firstKO = saved["down"] ?? [:]
             lastKO = saved["lastKO"] ?? [:]
@@ -62,11 +65,15 @@ struct ConfirmedServiceHealth {
     }
 
     func period(for id: ServiceID, result: ProviderCheckResult) -> ServiceHealthPeriod? {
-        guard case .observed(let observation) = result, observation.condition != .maintenance else { return nil }
+        guard case .observed(let observation) = result else { return nil }
+        if observation.condition == .maintenance {
+            guard let start = maintenanceStart[id.rawValue] else { return nil }
+            return ServiceHealthPeriod(state: .maintenance, startedAt: start)
+        }
         let operational = observation.isOperational
-        guard operational == isOperational(id),
+        guard maintenanceStart[id.rawValue] == nil, operational == isOperational(id),
               let start = (operational ? up : firstKO)[id.rawValue] else { return nil }
-        return ServiceHealthPeriod(isOperational: operational, startedAt: start)
+        return ServiceHealthPeriod(state: operational ? .up : .down, startedAt: start)
     }
 
     mutating func record(_ result: ProviderCheckResult, for id: ServiceID, source: CheckSource) -> HealthTransition? {
@@ -74,9 +81,17 @@ struct ConfirmedServiceHealth {
         let key = id.rawValue
         let operational = observation.isOperational
         let previous = isOperational(id)
+        let endedMaintenance: Bool
+        if observation.condition == .maintenance {
+            if maintenanceStart[key] == nil { maintenanceStart[key] = observation.observedAt }
+            endedMaintenance = false
+        } else {
+            endedMaintenance = maintenanceStart.removeValue(forKey: key) != nil
+        }
+
         if operational {
-            if up[key] == nil {
-                up[key] = lastKO[key] ?? observation.observedAt
+            if endedMaintenance || up[key] == nil {
+                up[key] = endedMaintenance ? observation.observedAt : (lastKO[key] ?? observation.observedAt)
                 firstOK[key] = observation.observedAt
             } else if firstOK[key] == nil {
                 // Older builds only stored the display boundary, which could be a KO.
@@ -84,11 +99,12 @@ struct ConfirmedServiceHealth {
             }
             lastOK[key] = observation.observedAt
         } else {
-            if previous != false || firstKO[key] == nil { firstKO[key] = observation.observedAt }
+            if endedMaintenance || previous != false || firstKO[key] == nil { firstKO[key] = observation.observedAt }
             up.removeValue(forKey: key)
             lastKO[key] = observation.observedAt
         }
-        defaults.set(["up": up, "firstOK": firstOK, "lastOK": lastOK, "down": firstKO, "lastKO": lastKO], forKey: Self.periodsKey)
+        defaults.set(["up": up, "firstOK": firstOK, "lastOK": lastOK, "down": firstKO,
+                      "lastKO": lastKO, "maintenance": maintenanceStart], forKey: Self.periodsKey)
         guard source == .automatic, let previous, previous != operational else { return nil }
         return operational ? .recovery : .incident
     }

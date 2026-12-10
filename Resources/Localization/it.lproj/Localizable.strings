@@ -67,6 +67,8 @@
 "Checks failing since %@" = "Controlli non riusciti da %@";
 "Up for %@" = "OK da %@";
 "Up for less than a minute" = "OK da meno di un minuto";
+"Under maintenance for %@" = "In manutenzione da %@";
+"Under maintenance for less than a minute" = "In manutenzione da meno di un minuto";
 "Down for %@" = "KO da %@";
 "Down for less than a minute" = "KO da meno di un minuto";
 "Last updated %@" = "Ultimo aggiornamento %@";

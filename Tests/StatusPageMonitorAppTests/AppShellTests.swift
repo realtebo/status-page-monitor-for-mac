@@ -115,7 +115,7 @@ import Testing
 }
 
 @Suite @MainActor struct StatusMenuSectionTests {
-    @Test func maintenanceRowsHaveASeparatorBeforeProblems() throws {
+    @Test func menuShowsIssuesThenFailuresThenMaintenanceThenOperational() throws {
         let controller = StatusMenuController {}
         defer { controller.remove() }
         let menu = NSMenu()
@@ -128,12 +128,13 @@ import Testing
         ]
         controller.addServiceItems(services, to: menu)
         let items = menu.items
-        try #require(items.map(\.isSeparatorItem) == [false, true, false, false, true, false, false])
-        #expect(items[0].submenu?.items.first?.title.contains("GitHub") == true)
-        #expect(items[2].title.hasPrefix("🔵 Aircall"))
-        #expect(items[3].title.hasPrefix("🔵 Monday"))
-        #expect(items[5].title.hasPrefix("🔴 Slack"))
-        #expect(items[6].title.hasPrefix("🟠 Stripe"))
+        try #require(items.map(\.isSeparatorItem) == [false, true, false, true, false, false, true, false])
+        #expect(items[0].title.hasPrefix("🔴 Slack"))
+        #expect(items[2].title.hasPrefix("🟠 Stripe"))
+        #expect(items[4].title.hasPrefix("🔵 Aircall"))
+        #expect(items[5].title.hasPrefix("🔵 Monday"))
+        #expect(items[7].title.hasPrefix("🟢"))
+        #expect(items[7].submenu?.items.first?.title.contains("GitHub") == true)
     }
 
     @Test func emptySectionsDoNotAddSeparators() {
@@ -230,7 +231,7 @@ import Testing
         _ = health.record(up, for: .aircall, source: .automatic)
         _ = health.record(failed, for: .github, source: .automatic)
         _ = health.record(sameUp, for: .aircall, source: .manual)
-        #expect(health.period(for: .aircall, result: sameUp) == ServiceHealthPeriod(isOperational: true, startedAt: start))
+        #expect(health.period(for: .aircall, result: sameUp) == ServiceHealthPeriod(state: .up, startedAt: start))
         _ = health.record(down, for: .github, source: .manual)
         _ = health.record(down, for: .aircall, source: .automatic)
         _ = health.record(failed, for: .aircall, source: .automatic)
@@ -239,7 +240,7 @@ import Testing
         let lastKO = firstKO.addingTimeInterval(900)
         let laterKO = confirmedObservedResult(.partialOutage, at: lastKO)
         _ = health.record(laterKO, for: .aircall, source: .manual)
-        let expectedKO = ServiceHealthPeriod(isOperational: false, startedAt: firstKO)
+        let expectedKO = ServiceHealthPeriod(state: .down, startedAt: firstKO)
         #expect(health.period(for: .github, result: down) == expectedKO)
         #expect(health.period(for: .aircall, result: laterKO) == expectedKO)
         let unavailable = confirmedUnreachableResult(at: lastKO.addingTimeInterval(600))
@@ -248,11 +249,76 @@ import Testing
         let back = firstKO.addingTimeInterval(3_600)
         let restored = confirmedObservedResult(.operational, at: back)
         #expect(health.record(restored, for: .aircall, source: .automatic) == .recovery)
-        let expectedUp = ServiceHealthPeriod(isOperational: true, startedAt: lastKO)
+        let expectedUp = ServiceHealthPeriod(state: .up, startedAt: lastKO)
         #expect(health.period(for: .aircall, result: restored) == expectedUp)
         let stillUp = confirmedObservedResult(.operational, at: back.addingTimeInterval(900))
         _ = health.record(stillUp, for: .aircall, source: .manual)
         #expect(ConfirmedServiceHealth(defaults: defaults).period(for: .aircall, result: stillUp) == expectedUp)
+    }
+
+    @Test func maintenanceDurationSurvivesChecksAndRestartsAndEndsAtAConfirmedChange() {
+        let (defaults, suiteName) = makeConfirmedHealthDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        var health = ConfirmedServiceHealth(defaults: defaults)
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let outage = confirmedObservedResult(.majorOutage, at: start.addingTimeInterval(-3600))
+        let first = confirmedObservedResult(.maintenance, at: start)
+        let later = confirmedObservedResult(.maintenance, at: start.addingTimeInterval(900))
+        let failed = confirmedUnreachableResult(at: start.addingTimeInterval(300))
+
+        _ = health.record(outage, for: .aircall, source: .automatic)
+        #expect(health.period(for: .aircall, result: first) == nil)
+        _ = health.record(first, for: .aircall, source: .automatic)
+        #expect(health.period(for: .aircall, result: first)?.startedAt == start)
+        _ = health.record(failed, for: .aircall, source: .manual)
+        #expect(health.period(for: .aircall, result: failed) == nil)
+        health = ConfirmedServiceHealth(defaults: defaults)
+        _ = health.record(later, for: .aircall, source: .manual)
+        #expect(health.period(for: .aircall, result: later)?.startedAt == start)
+        #expect(health.period(for: .github, result: later) == nil)
+
+        let outageStart = start.addingTimeInterval(1800)
+        let nextOutage = confirmedObservedResult(.partialOutage, at: outageStart)
+        _ = health.record(nextOutage, for: .aircall, source: .automatic)
+        #expect(health.period(for: .aircall, result: nextOutage)?.startedAt == outageStart)
+        #expect(health.period(for: .aircall, result: later) == nil)
+
+        let nextStart = start.addingTimeInterval(2700)
+        let nextMaintenance = confirmedObservedResult(.maintenance, at: nextStart)
+        _ = health.record(nextMaintenance, for: .aircall, source: .manual)
+        #expect(health.period(for: .aircall, result: nextMaintenance)?.startedAt == nextStart)
+    }
+
+    @Test func maintenanceHasItsOwnTimerWhenTheProviderAlsoReportsHealthy() {
+        let (defaults, suiteName) = makeConfirmedHealthDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let recoveredAt = start.addingTimeInterval(3600)
+        var health = ConfirmedServiceHealth(defaults: defaults)
+        let healthy = confirmedObservedResult(.operational, at: start.addingTimeInterval(-3600))
+        let planned = ProviderCheckResult.observed(ServiceObservation(
+            condition: .maintenance, activeIncidents: [], observedAt: start, providerReportsHealthy: true
+        ))
+        _ = health.record(healthy, for: .register, source: .automatic)
+        _ = health.record(planned, for: .register, source: .automatic)
+        #expect(health.period(for: .register, result: planned) == ServiceHealthPeriod(state: .maintenance, startedAt: start))
+        let recovered = confirmedObservedResult(.operational, at: recoveredAt)
+        _ = health.record(recovered, for: .register, source: .automatic)
+        #expect(health.period(for: .register, result: recovered) == ServiceHealthPeriod(state: .up, startedAt: recoveredAt))
+    }
+
+    @Test func maintenanceDurationUsesTheSelectedLanguageAndElapsedMinutes() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let period = ServiceHealthPeriod(state: .maintenance, startedAt: start)
+        for (language, short, prefix) in [
+            ("en", "Under maintenance for less than a minute", "Under maintenance for "),
+            ("it", "In manutenzione da meno di un minuto", "In manutenzione da ")
+        ] {
+            let locale = Locale(identifier: language)
+            #expect(String(localized: period.durationLabel(at: start.addingTimeInterval(59), locale: locale)) == short)
+            let formatted = String(localized: period.durationLabel(at: start.addingTimeInterval(3900), locale: locale))
+            #expect(formatted.hasPrefix(prefix) && formatted.contains("1") && formatted.contains("5"))
+        }
     }
 
     @Test func observedFirstAndLastDatesSurviveRelaunchAndRecovery() {
@@ -298,11 +364,11 @@ import Testing
         var health = ConfirmedServiceHealth(defaults: defaults)
         let later = first.addingTimeInterval(900)
         let issue = confirmedObservedResult(.majorOutage, at: later)
-        #expect(health.period(for: .github, result: issue) == ServiceHealthPeriod(isOperational: false, startedAt: first))
+        #expect(health.period(for: .github, result: issue) == ServiceHealthPeriod(state: .down, startedAt: first))
         #expect(health.period(for: .aircall, result: issue) == nil)
         #expect(health.record(issue, for: .aircall, source: .automatic) == nil)
-        #expect(health.period(for: .aircall, result: issue) == ServiceHealthPeriod(isOperational: false, startedAt: later))
-        #expect(health.period(for: .stripe, result: confirmedObservedResult(.operational)) == ServiceHealthPeriod(isOperational: true, startedAt: lastOK))
+        #expect(health.period(for: .aircall, result: issue) == ServiceHealthPeriod(state: .down, startedAt: later))
+        #expect(health.period(for: .stripe, result: confirmedObservedResult(.operational)) == ServiceHealthPeriod(state: .up, startedAt: lastOK))
     }
 
     @Test func confirmedHealthDoesNotReportTransitionsForUnchangedObservations() {

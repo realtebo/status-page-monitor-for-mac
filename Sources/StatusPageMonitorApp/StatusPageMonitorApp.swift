@@ -888,16 +888,29 @@ private struct HealthDurationLabel: View {
 
     var body: some View {
         TimelineView(.periodic(from: period.startedAt, by: 60)) { context in
-            let seconds = context.date.timeIntervalSince(period.startedAt)
-            if seconds < 60 {
-                period.isOperational ? Text("Up for less than a minute") : Text("Down for less than a minute")
-            } else {
-                let time = Duration.seconds(seconds).formatted(
-                    .units(allowed: [.days, .hours, .minutes], width: .abbreviated, maximumUnitCount: 2,
-                           fractionalPart: .hide(rounded: .towardZero)).locale(locale)
-                )
-                period.isOperational ? Text("Up for \(time)") : Text("Down for \(time)")
+            Text(period.durationLabel(at: context.date, locale: locale))
+        }
+    }
+}
+
+extension ServiceHealthPeriod {
+    func durationLabel(at date: Date, locale: Locale) -> LocalizedStringResource {
+        let seconds = date.timeIntervalSince(startedAt)
+        if seconds < 60 {
+            return switch state {
+            case .up: LocalizedStringResource("Up for less than a minute", locale: locale)
+            case .down: LocalizedStringResource("Down for less than a minute", locale: locale)
+            case .maintenance: LocalizedStringResource("Under maintenance for less than a minute", locale: locale)
             }
+        }
+        let time = Duration.seconds(seconds).formatted(
+            .units(allowed: [.days, .hours, .minutes], width: .abbreviated, maximumUnitCount: 2,
+                   fractionalPart: .hide(rounded: .towardZero)).locale(locale)
+        )
+        return switch state {
+        case .up: LocalizedStringResource("Up for \(time)", locale: locale)
+        case .down: LocalizedStringResource("Down for \(time)", locale: locale)
+        case .maintenance: LocalizedStringResource("Under maintenance for \(time)", locale: locale)
         }
     }
 }
@@ -976,9 +989,23 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     }
 
     func addServiceItems(_ providers: [StatusMenuService], to menu: NSMenu) {
-        let healthy = providers.filter(\.isOperational)
-        let maintenance = providers.filter { $0.result?.displayStatus == .maintenance }
-        let others = providers.filter { !$0.isOperational && $0.result?.displayStatus != .maintenance }
+        let order: [ServiceDisplayStatus?] = [.issue, .failed, .maintenance, .operational, nil]
+        for status in order {
+            let section = providers.filter { $0.result?.displayStatus == status }
+            guard !section.isEmpty || status == .operational else { continue }
+            if menu.numberOfItems > 0 { menu.addItem(.separator()) }
+            if status == .operational {
+                addOperationalGroup(section, to: menu)
+            } else {
+                for provider in section { addProvider(provider, to: menu) }
+            }
+        }
+        if providers.isEmpty {
+            menu.addItem(withTitle: string("No services enabled"), action: nil, keyEquivalent: "").isEnabled = false
+        }
+    }
+
+    private func addOperationalGroup(_ healthy: [StatusMenuService], to menu: NSMenu) {
         let group = menu.addItem(withTitle: string(healthy.isEmpty ? "\(healthy.count) servizi ok" : "🟢 \(healthy.count) servizi ok"),
                                  action: nil, keyEquivalent: "")
         group.isEnabled = !healthy.isEmpty
@@ -987,13 +1014,6 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             list.autoenablesItems = false
             for provider in healthy { addProvider(provider, to: list) }
             group.submenu = list
-        }
-        for section in [maintenance, others] where !section.isEmpty {
-            menu.addItem(.separator())
-            for provider in section { addProvider(provider, to: menu) }
-        }
-        if providers.isEmpty {
-            menu.addItem(withTitle: string("No services enabled"), action: nil, keyEquivalent: "").isEnabled = false
         }
     }
 
