@@ -17,6 +17,7 @@
         "pointer": "/status/indicator",
         "values": {
           "none": "operational",
+          "maintenance": "maintenance",
           "minor": "degradedPerformance",
           "major": "majorOutage",
           "critical": "majorOutage"

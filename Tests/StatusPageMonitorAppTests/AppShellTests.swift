@@ -91,6 +91,29 @@ import Testing
     #expect(ServiceNotifications(defaults: defaults).serviceAlertsEnabled)
 }
 
+@Suite struct ServiceStatusDisplayTests {
+    @Test func maintenanceHasItsOwnColorEvenWhenTheProviderReportsHealthy() {
+        let maintenance = ServiceObservation(condition: .maintenance, activeIncidents: [], observedAt: Date(),
+                                             providerReportsHealthy: true)
+        let display = ProviderCheckResult.observed(maintenance).displayStatus
+        #expect(display == .maintenance)
+        #expect(display.marker == "🔵")
+        #expect(display.color == .blue)
+    }
+
+    @Test func refreshAndMenuBarCountMaintenanceSeparately() {
+        var counts = ServiceStatusCounts()
+        for result in [confirmedObservedResult(.operational), confirmedObservedResult(.maintenance),
+                       confirmedObservedResult(.majorOutage), confirmedUnreachableResult()] {
+            counts.record(result)
+        }
+        #expect(counts.operational == 1)
+        #expect(counts.maintenance == 1)
+        #expect(counts.issues == 1)
+        #expect(counts.failed == 1)
+    }
+}
+
 @Suite struct ConfirmedServiceHealthTests {
     @Test @MainActor func notificationIdentifiesIncidentAndRecoveryTime() {
         let incident = ServiceIncident(id: "a", title: "Queue delivery delayed", status: .identified,

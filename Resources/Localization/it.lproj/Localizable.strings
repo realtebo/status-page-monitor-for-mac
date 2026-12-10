@@ -116,6 +116,10 @@
 "Refresh all" = "Aggiorna tutti";
 "Refreshing all…" = "Aggiornamento in corso…";
 "Operational: %lld · With issues: %lld · Failed checks: %lld" = "Operativi: %1$lld · Con problemi: %2$lld · Controlli falliti: %3$lld";
+"The service is under maintenance." = "Il servizio è in manutenzione.";
+"Service details" = "Dettagli dei servizi";
+"Under maintenance: %lld" = "Servizi in manutenzione: %lld";
+"Operational: %lld · Maintenance: %lld · With issues: %lld · Failed checks: %lld" = "Operativi: %1$lld · In manutenzione: %2$lld · Con problemi: %3$lld · Controlli falliti: %4$lld";
 "The service is still operational." = "Il servizio è ancora operativo.";
 "The service is operational again." = "Il servizio è tornato operativo.";
 "The service is operational." = "Il servizio è operativo.";

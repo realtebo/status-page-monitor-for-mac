@@ -14,6 +14,14 @@ import Testing
     )
 }
 
+@Test func aircallRecognizesServiceUnderMaintenance() async throws {
+    let date = Date(timeIntervalSince1970: 1_800_000_000)
+    let provider = try aircallProvider(using: "aircall-maintenance")
+    #expect(await provider.check(at: date) == .observed(
+        ServiceObservation(condition: .maintenance, activeIncidents: [], observedAt: date)
+    ))
+}
+
 @Test func aircallManifestMapsActiveIncidentDetails() async throws {
     let attemptedAt = Date(timeIntervalSince1970: 1_800_000_000)
     let provider = try aircallProvider(using: "aircall-active-incident")

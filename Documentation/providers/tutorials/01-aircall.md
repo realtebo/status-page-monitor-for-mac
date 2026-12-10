@@ -36,7 +36,7 @@ This excerpt shows the service and endpoint fields. The full file also has `sche
 
 ## 3. Map the overall condition explicitly
 
-JSON Pointers are relative to the response document for the overall condition. Aircall's `none`, `minor`, `major`, and `critical` indicators map as follows:
+JSON Pointers are relative to the response document for the overall condition. Aircall publishes the following indicators.
 
 ```json
 {
@@ -44,6 +44,7 @@ JSON Pointers are relative to the response document for the overall condition. A
     "pointer": "/status/indicator",
     "values": {
       "none": "operational",
+      "maintenance": "maintenance",
       "minor": "degradedPerformance",
       "major": "majorOutage",
       "critical": "majorOutage"
@@ -105,12 +106,13 @@ The update pointer selects the first update's body using array index `0`. The ru
 Add the manifest and fixture files to the test target's resources. The Aircall test uses `FixtureHTTPTransport`, so it exercises the same provider code without making a live network request. The checked-in fixtures cover:
 
 - `aircall-operational.json`: `status.indicator` is `none`, with no incidents.
+- `aircall-maintenance.json` reports service maintenance with no active incidents.
 - `aircall-active-incident.json`: a synthetic major incident with all mapped details. It is test data, not a report of a real Aircall outage.
 - `aircall-resolved-incident.json`: `resolved` and `completed` entries are omitted.
 - `aircall-unknown-indicator.json`: the unmapped `maintenance-mode` value fails the check.
 - `aircall-malformed.json`: invalid JSON fails the check.
 
-The focused tests are in [`AircallProviderTests.swift`](../../../Tests/ServiceProvidersTests/AircallProviderTests.swift). Their expected result is five passing Aircall tests.
+The focused tests are in [`AircallProviderTests.swift`](../../../Tests/ServiceProvidersTests/AircallProviderTests.swift).
 
 ## 7. Verify the provider
 
@@ -129,7 +131,7 @@ xcodebuild -quiet \
   ONLY_ACTIVE_ARCH=YES
 ```
 
-The command exits with status `0` when the five focused tests pass. To run all app and provider tests instead, use the [README test command](../../../README.md#run-tests).
+The command exits with status `0` when the focused tests pass. To run all app and provider tests instead, use the [README test command](../../../README.md#run-tests).
 
 ## Common mistakes
 

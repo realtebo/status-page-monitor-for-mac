@@ -62,7 +62,7 @@ struct ConfirmedServiceHealth {
     }
 
     func period(for id: ServiceID, result: ProviderCheckResult) -> ServiceHealthPeriod? {
-        guard case .observed(let observation) = result else { return nil }
+        guard case .observed(let observation) = result, observation.condition != .maintenance else { return nil }
         let operational = observation.isOperational
         guard operational == isOperational(id),
               let start = (operational ? up : firstKO)[id.rawValue] else { return nil }

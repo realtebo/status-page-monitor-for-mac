@@ -115,6 +115,10 @@
 "Refresh all" = "Refresh all";
 "Refreshing all…" = "Refreshing all…";
 "Operational: %lld · With issues: %lld · Failed checks: %lld" = "Operational: %1$lld · With issues: %2$lld · Failed checks: %3$lld";
+"The service is under maintenance." = "The service is under maintenance.";
+"Service details" = "Service details";
+"Under maintenance: %lld" = "Under maintenance: %lld";
+"Operational: %lld · Maintenance: %lld · With issues: %lld · Failed checks: %lld" = "Operational: %lld · Maintenance: %lld · With issues: %lld · Failed checks: %lld";
 "The service is still operational." = "The service is still operational.";
 "The service is operational again." = "The service is operational again.";
 "The service is operational." = "The service is operational.";

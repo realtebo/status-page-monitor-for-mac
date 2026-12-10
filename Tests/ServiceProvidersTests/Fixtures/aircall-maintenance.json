@@ -1,0 +1,10 @@
+{
+  "status": {
+    "indicator": "maintenance",
+    "description": "Service Under Maintenance"
+  },
+  "incidents": [],
+  "scheduled_maintenances": [
+    { "name": "Scheduled voice maintenance", "status": "in_progress" }
+  ]
+}

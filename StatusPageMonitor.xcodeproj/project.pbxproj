@@ -185,6 +185,7 @@
 			isa = PBXGroup;
 			children = (
 				C401A0D180354684A8BA6A11 /* aircall-operational.json */,
+				C4F0A0D180354684A8BA6A11 /* aircall-maintenance.json */,
 				C402A0D180354684A8BA6A11 /* aircall-active-incident.json */,
 				C403A0D180354684A8BA6A11 /* aircall-resolved-incident.json */,
 				C404A0D180354684A8BA6A11 /* aircall-unknown-indicator.json */,
@@ -542,6 +543,12 @@
 			path = aircall-operational.json;
 			sourceTree = "<group>";
 		};
+		C4F0A0D180354684A8BA6A11 /* aircall-maintenance.json */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.json;
+			path = aircall-maintenance.json;
+			sourceTree = "<group>";
+		};
 		C402A0D180354684A8BA6A11 /* aircall-active-incident.json */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = text.json;
@@ -860,6 +867,10 @@
 			isa = PBXBuildFile;
 			fileRef = C401A0D180354684A8BA6A11 /* aircall-operational.json */;
 		};
+		D4F0A0D180354684A8BA6A11 /* aircall-maintenance.json in Test Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = C4F0A0D180354684A8BA6A11 /* aircall-maintenance.json */;
+		};
 		D404A0D180354684A8BA6A11 /* aircall-active-incident.json in Test Resources */ = {
 			isa = PBXBuildFile;
 			fileRef = C402A0D180354684A8BA6A11 /* aircall-active-incident.json */;
@@ -1095,6 +1106,7 @@
 			files = (
 				D402A0D180354684A8BA6A11 /* aircall.json in Test Resources */,
 				D403A0D180354684A8BA6A11 /* aircall-operational.json in Test Resources */,
+				D4F0A0D180354684A8BA6A11 /* aircall-maintenance.json in Test Resources */,
 				D404A0D180354684A8BA6A11 /* aircall-active-incident.json in Test Resources */,
 				D405A0D180354684A8BA6A11 /* aircall-resolved-incident.json in Test Resources */,
 				D406A0D180354684A8BA6A11 /* aircall-unknown-indicator.json in Test Resources */,
@@ -1265,7 +1277,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 				INFOPLIST_KEY_LSUIElement = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				MARKETING_VERSION = 0.0.3;
+				MARKETING_VERSION = 0.1.1;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = org.statuspagemonitor.mac;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1284,7 +1296,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 				INFOPLIST_KEY_LSUIElement = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				MARKETING_VERSION = 0.0.3;
+				MARKETING_VERSION = 0.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = org.statuspagemonitor.mac;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 6.0;
