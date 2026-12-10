@@ -260,11 +260,7 @@
 				C478A0D180354684A8BA6A11 /* paypal-missing-result.json */,
 				C479A0D180354684A8BA6A11 /* paypal-missing-summary.json */,
 				C480A0D180354684A8BA6A11 /* paypal-malformed.json */,
-				C481A0D180354684A8BA6A11 /* slack-operational.html */,
-				C482A0D180354684A8BA6A11 /* slack-non-operational.html */,
-				C483A0D180354684A8BA6A11 /* slack-first-heading.html */,
-				C484A0D180354684A8BA6A11 /* slack-missing-heading.html */,
-				C485A0D180354684A8BA6A11 /* slack-blank-heading.html */,
+				C481A0D180354684A8BA6A11 /* slack-active-notice.json */,
 				C486A0D180354684A8BA6A11 /* stripe-all-clear-element.html */,
 				C487A0D180354684A8BA6A11 /* stripe-active-incidents.html */,
 				C488A0D180354684A8BA6A11 /* stripe-body-all-clear-with-incident.html */,
@@ -688,11 +684,7 @@
 		C478A0D180354684A8BA6A11 /* paypal-missing-result.json */ = { isa = PBXFileReference; lastKnownFileType = text.json; path = paypal-missing-result.json; sourceTree = "<group>"; };
 		C479A0D180354684A8BA6A11 /* paypal-missing-summary.json */ = { isa = PBXFileReference; lastKnownFileType = text.json; path = paypal-missing-summary.json; sourceTree = "<group>"; };
 		C480A0D180354684A8BA6A11 /* paypal-malformed.json */ = { isa = PBXFileReference; lastKnownFileType = text.json; path = paypal-malformed.json; sourceTree = "<group>"; };
-		C481A0D180354684A8BA6A11 /* slack-operational.html */ = { isa = PBXFileReference; lastKnownFileType = text.html; path = slack-operational.html; sourceTree = "<group>"; };
-		C482A0D180354684A8BA6A11 /* slack-non-operational.html */ = { isa = PBXFileReference; lastKnownFileType = text.html; path = slack-non-operational.html; sourceTree = "<group>"; };
-		C483A0D180354684A8BA6A11 /* slack-first-heading.html */ = { isa = PBXFileReference; lastKnownFileType = text.html; path = slack-first-heading.html; sourceTree = "<group>"; };
-		C484A0D180354684A8BA6A11 /* slack-missing-heading.html */ = { isa = PBXFileReference; lastKnownFileType = text.html; path = slack-missing-heading.html; sourceTree = "<group>"; };
-		C485A0D180354684A8BA6A11 /* slack-blank-heading.html */ = { isa = PBXFileReference; lastKnownFileType = text.html; path = slack-blank-heading.html; sourceTree = "<group>"; };
+		C481A0D180354684A8BA6A11 /* slack-active-notice.json */ = { isa = PBXFileReference; lastKnownFileType = text.json; path = slack-active-notice.json; sourceTree = "<group>"; };
 		C486A0D180354684A8BA6A11 /* stripe-all-clear-element.html */ = { isa = PBXFileReference; lastKnownFileType = text.html; path = stripe-all-clear-element.html; sourceTree = "<group>"; };
 		C487A0D180354684A8BA6A11 /* stripe-active-incidents.html */ = { isa = PBXFileReference; lastKnownFileType = text.html; path = stripe-active-incidents.html; sourceTree = "<group>"; };
 		C488A0D180354684A8BA6A11 /* stripe-body-all-clear-with-incident.html */ = { isa = PBXFileReference; lastKnownFileType = text.html; path = stripe-body-all-clear-with-incident.html; sourceTree = "<group>"; };
@@ -984,11 +976,7 @@
 		D481A0D180354684A8BA6A11 /* paypal-missing-result.json in Test Resources */ = { isa = PBXBuildFile; fileRef = C478A0D180354684A8BA6A11 /* paypal-missing-result.json */; };
 		D482A0D180354684A8BA6A11 /* paypal-missing-summary.json in Test Resources */ = { isa = PBXBuildFile; fileRef = C479A0D180354684A8BA6A11 /* paypal-missing-summary.json */; };
 		D483A0D180354684A8BA6A11 /* paypal-malformed.json in Test Resources */ = { isa = PBXBuildFile; fileRef = C480A0D180354684A8BA6A11 /* paypal-malformed.json */; };
-		D484A0D180354684A8BA6A11 /* slack-operational.html in Test Resources */ = { isa = PBXBuildFile; fileRef = C481A0D180354684A8BA6A11 /* slack-operational.html */; };
-		D485A0D180354684A8BA6A11 /* slack-non-operational.html in Test Resources */ = { isa = PBXBuildFile; fileRef = C482A0D180354684A8BA6A11 /* slack-non-operational.html */; };
-		D486A0D180354684A8BA6A11 /* slack-first-heading.html in Test Resources */ = { isa = PBXBuildFile; fileRef = C483A0D180354684A8BA6A11 /* slack-first-heading.html */; };
-		D487A0D180354684A8BA6A11 /* slack-missing-heading.html in Test Resources */ = { isa = PBXBuildFile; fileRef = C484A0D180354684A8BA6A11 /* slack-missing-heading.html */; };
-		D488A0D180354684A8BA6A11 /* slack-blank-heading.html in Test Resources */ = { isa = PBXBuildFile; fileRef = C485A0D180354684A8BA6A11 /* slack-blank-heading.html */; };
+		D484A0D180354684A8BA6A11 /* slack-active-notice.json in Test Resources */ = { isa = PBXBuildFile; fileRef = C481A0D180354684A8BA6A11 /* slack-active-notice.json */; };
 		D489A0D180354684A8BA6A11 /* stripe-all-clear-element.html in Test Resources */ = { isa = PBXBuildFile; fileRef = C486A0D180354684A8BA6A11 /* stripe-all-clear-element.html */; };
 		D490A0D180354684A8BA6A11 /* stripe-active-incidents.html in Test Resources */ = { isa = PBXBuildFile; fileRef = C487A0D180354684A8BA6A11 /* stripe-active-incidents.html */; };
 		D491A0D180354684A8BA6A11 /* stripe-body-all-clear-with-incident.html in Test Resources */ = { isa = PBXBuildFile; fileRef = C488A0D180354684A8BA6A11 /* stripe-body-all-clear-with-incident.html */; };
@@ -1181,11 +1169,7 @@
 				D481A0D180354684A8BA6A11 /* paypal-missing-result.json in Test Resources */,
 				D482A0D180354684A8BA6A11 /* paypal-missing-summary.json in Test Resources */,
 				D483A0D180354684A8BA6A11 /* paypal-malformed.json in Test Resources */,
-				D484A0D180354684A8BA6A11 /* slack-operational.html in Test Resources */,
-				D485A0D180354684A8BA6A11 /* slack-non-operational.html in Test Resources */,
-				D486A0D180354684A8BA6A11 /* slack-first-heading.html in Test Resources */,
-				D487A0D180354684A8BA6A11 /* slack-missing-heading.html in Test Resources */,
-				D488A0D180354684A8BA6A11 /* slack-blank-heading.html in Test Resources */,
+				D484A0D180354684A8BA6A11 /* slack-active-notice.json in Test Resources */,
 				D489A0D180354684A8BA6A11 /* stripe-all-clear-element.html in Test Resources */,
 				D490A0D180354684A8BA6A11 /* stripe-active-incidents.html in Test Resources */,
 				D491A0D180354684A8BA6A11 /* stripe-body-all-clear-with-incident.html in Test Resources */,
@@ -1277,7 +1261,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 				INFOPLIST_KEY_LSUIElement = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.0.1;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = org.statuspagemonitor.mac;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1296,7 +1280,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 				INFOPLIST_KEY_LSUIElement = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = org.statuspagemonitor.mac;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 6.0;
