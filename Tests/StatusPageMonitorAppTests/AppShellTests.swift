@@ -114,6 +114,49 @@ import Testing
     }
 }
 
+@Suite @MainActor struct StatusMenuSectionTests {
+    @Test func maintenanceRowsHaveASeparatorBeforeProblems() throws {
+        let controller = StatusMenuController {}
+        defer { controller.remove() }
+        let menu = NSMenu()
+        let services = [
+            service(.slack, "Slack", confirmedObservedResult(.majorOutage)),
+            service(.aircall, "Aircall", confirmedObservedResult(.maintenance)),
+            service(.github, "GitHub", confirmedObservedResult(.operational)),
+            service(.stripe, "Stripe", confirmedUnreachableResult()),
+            service(.monday, "Monday", confirmedObservedResult(.maintenance))
+        ]
+        controller.addServiceItems(services, to: menu)
+        let items = menu.items
+        try #require(items.map(\.isSeparatorItem) == [false, true, false, false, true, false, false])
+        #expect(items[0].submenu?.items.first?.title.contains("GitHub") == true)
+        #expect(items[2].title.hasPrefix("🔵 Aircall"))
+        #expect(items[3].title.hasPrefix("🔵 Monday"))
+        #expect(items[5].title.hasPrefix("🔴 Slack"))
+        #expect(items[6].title.hasPrefix("🟠 Stripe"))
+    }
+
+    @Test func emptySectionsDoNotAddSeparators() {
+        let controller = StatusMenuController {}
+        defer { controller.remove() }
+        let healthy = service(.github, "GitHub", confirmedObservedResult(.operational))
+        let maintenance = service(.aircall, "Aircall", confirmedObservedResult(.maintenance))
+        let issue = service(.slack, "Slack", confirmedObservedResult(.partialOutage))
+        for (providers, separators) in [([healthy], [false]),
+                                         ([maintenance], [false, true, false]),
+                                         ([issue], [false, true, false])] {
+            let menu = NSMenu()
+            controller.addServiceItems(providers, to: menu)
+            #expect(menu.items.map(\.isSeparatorItem) == separators)
+        }
+    }
+
+    private func service(_ id: ServiceID, _ name: String, _ result: ProviderCheckResult) -> StatusMenuService {
+        StatusMenuService(id: id, name: name, statusPageURL: BuiltInServiceCatalog.definition(for: id)!.statusPageURL,
+                          isEnabled: true, isChecking: false, result: result, timing: nil, refresh: { result })
+    }
+}
+
 @Suite struct ConfirmedServiceHealthTests {
     @Test @MainActor func notificationIdentifiesIncidentAndRecoveryTime() {
         let incident = ServiceIncident(id: "a", title: "Queue delivery delayed", status: .identified,

@@ -904,7 +904,7 @@ private struct HealthDurationLabel: View {
 
 /// AppKit tracks the cascading menus. Only the read-only rows use hosted views.
 @MainActor
-private final class StatusMenuController: NSObject, NSMenuDelegate {
+final class StatusMenuController: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let root = NSMenu()
     private let openSettings: () -> Void
@@ -960,22 +960,7 @@ private final class StatusMenuController: NSObject, NSMenuDelegate {
             return
         }
         let providers = monitor.statusMenuServices
-        let healthy = providers.filter(\.isOperational)
-        let others = providers.filter { !$0.isOperational }
-        let group = menu.addItem(withTitle: string(healthy.isEmpty ? "\(healthy.count) servizi ok" : "🟢 \(healthy.count) servizi ok"),
-                                 action: nil, keyEquivalent: "")
-        group.isEnabled = !healthy.isEmpty
-        if !healthy.isEmpty {
-            let list = NSMenu()
-            list.autoenablesItems = false
-            for provider in healthy { addProvider(provider, to: list) }
-            group.submenu = list
-        }
-        if !others.isEmpty { menu.addItem(.separator()) }
-        for provider in others { addProvider(provider, to: menu) }
-        if providers.isEmpty {
-            menu.addItem(withTitle: string("No services enabled"), action: nil, keyEquivalent: "").isEnabled = false
-        }
+        addServiceItems(providers, to: menu)
         menu.addItem(.separator())
         let refresh = MenuCommand(string(monitor.isRefreshingAll ? "Refreshing all…" : "Refresh all")) {
             Task { await MonitoringModel.shared.refreshAllManually() }
@@ -988,6 +973,28 @@ private final class StatusMenuController: NSObject, NSMenuDelegate {
         }
         menu.addItem(MenuCommand(string("Settings"), perform: openSettings))
         menu.addItem(MenuCommand(string("Quit Status Page Monitor"), key: "q") { NSApp.terminate(nil) })
+    }
+
+    func addServiceItems(_ providers: [StatusMenuService], to menu: NSMenu) {
+        let healthy = providers.filter(\.isOperational)
+        let maintenance = providers.filter { $0.result?.displayStatus == .maintenance }
+        let others = providers.filter { !$0.isOperational && $0.result?.displayStatus != .maintenance }
+        let group = menu.addItem(withTitle: string(healthy.isEmpty ? "\(healthy.count) servizi ok" : "🟢 \(healthy.count) servizi ok"),
+                                 action: nil, keyEquivalent: "")
+        group.isEnabled = !healthy.isEmpty
+        if !healthy.isEmpty {
+            let list = NSMenu()
+            list.autoenablesItems = false
+            for provider in healthy { addProvider(provider, to: list) }
+            group.submenu = list
+        }
+        for section in [maintenance, others] where !section.isEmpty {
+            menu.addItem(.separator())
+            for provider in section { addProvider(provider, to: menu) }
+        }
+        if providers.isEmpty {
+            menu.addItem(withTitle: string("No services enabled"), action: nil, keyEquivalent: "").isEnabled = false
+        }
     }
 
     private func addProvider(_ provider: StatusMenuService, to menu: NSMenu) {
@@ -1403,7 +1410,7 @@ private struct DashboardView: View {
 }
 
 @MainActor
-private struct StatusMenuService: Identifiable {
+struct StatusMenuService: Identifiable {
     let id: ServiceID
     let name: String
     let statusPageURL: URL
