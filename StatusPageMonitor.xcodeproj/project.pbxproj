@@ -190,11 +190,12 @@
 				C403A0D180354684A8BA6A11 /* aircall-resolved-incident.json */,
 				C404A0D180354684A8BA6A11 /* aircall-unknown-indicator.json */,
 				C405A0D180354684A8BA6A11 /* aircall-malformed.json */,
-				C406A0D180354684A8BA6A11 /* bigcommerce-operational.html */,
-				C407A0D180354684A8BA6A11 /* bigcommerce-active-incident.html */,
-				C408A0D180354684A8BA6A11 /* bigcommerce-maintenance.html */,
-				C409A0D180354684A8BA6A11 /* bigcommerce-unknown-status.html */,
-				C410A0D180354684A8BA6A11 /* bigcommerce-missing-status.html */,
+				C406A0D180354684A8BA6A11 /* bigcommerce-operational.json */,
+				C4F1A0D180354684A8BA6A11 /* bigcommerce-avalara-degraded.json */,
+				C407A0D180354684A8BA6A11 /* bigcommerce-active-incident.json */,
+				C408A0D180354684A8BA6A11 /* bigcommerce-maintenance.json */,
+				C409A0D180354684A8BA6A11 /* bigcommerce-unknown-status.json */,
+				C410A0D180354684A8BA6A11 /* bigcommerce-missing-status.json */,
 				C411A0D180354684A8BA6A11 /* canva-operational.json */,
 				C412A0D180354684A8BA6A11 /* canva-active-incident.json */,
 				C413A0D180354684A8BA6A11 /* canva-maintenance.json */,
@@ -569,34 +570,40 @@
 			path = aircall-malformed.json;
 			sourceTree = "<group>";
 		};
-		C406A0D180354684A8BA6A11 /* bigcommerce-operational.html */ = {
+		C406A0D180354684A8BA6A11 /* bigcommerce-operational.json */ = {
 			isa = PBXFileReference;
-			lastKnownFileType = text.html;
-			path = bigcommerce-operational.html;
+			lastKnownFileType = text.json;
+			path = bigcommerce-operational.json;
 			sourceTree = "<group>";
 		};
-		C407A0D180354684A8BA6A11 /* bigcommerce-active-incident.html */ = {
+		C4F1A0D180354684A8BA6A11 /* bigcommerce-avalara-degraded.json */ = {
 			isa = PBXFileReference;
-			lastKnownFileType = text.html;
-			path = bigcommerce-active-incident.html;
+			lastKnownFileType = text.json;
+			path = bigcommerce-avalara-degraded.json;
 			sourceTree = "<group>";
 		};
-		C408A0D180354684A8BA6A11 /* bigcommerce-maintenance.html */ = {
+		C407A0D180354684A8BA6A11 /* bigcommerce-active-incident.json */ = {
 			isa = PBXFileReference;
-			lastKnownFileType = text.html;
-			path = bigcommerce-maintenance.html;
+			lastKnownFileType = text.json;
+			path = bigcommerce-active-incident.json;
 			sourceTree = "<group>";
 		};
-		C409A0D180354684A8BA6A11 /* bigcommerce-unknown-status.html */ = {
+		C408A0D180354684A8BA6A11 /* bigcommerce-maintenance.json */ = {
 			isa = PBXFileReference;
-			lastKnownFileType = text.html;
-			path = bigcommerce-unknown-status.html;
+			lastKnownFileType = text.json;
+			path = bigcommerce-maintenance.json;
 			sourceTree = "<group>";
 		};
-		C410A0D180354684A8BA6A11 /* bigcommerce-missing-status.html */ = {
+		C409A0D180354684A8BA6A11 /* bigcommerce-unknown-status.json */ = {
 			isa = PBXFileReference;
-			lastKnownFileType = text.html;
-			path = bigcommerce-missing-status.html;
+			lastKnownFileType = text.json;
+			path = bigcommerce-unknown-status.json;
+			sourceTree = "<group>";
+		};
+		C410A0D180354684A8BA6A11 /* bigcommerce-missing-status.json */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.json;
+			path = bigcommerce-missing-status.json;
 			sourceTree = "<group>";
 		};
 		C411A0D180354684A8BA6A11 /* canva-operational.json */ = {
@@ -879,25 +886,29 @@
 			isa = PBXBuildFile;
 			fileRef = C405A0D180354684A8BA6A11 /* aircall-malformed.json */;
 		};
-		D408A0D180354684A8BA6A11 /* bigcommerce-operational.html in Test Resources */ = {
+		D408A0D180354684A8BA6A11 /* bigcommerce-operational.json in Test Resources */ = {
 			isa = PBXBuildFile;
-			fileRef = C406A0D180354684A8BA6A11 /* bigcommerce-operational.html */;
+			fileRef = C406A0D180354684A8BA6A11 /* bigcommerce-operational.json */;
 		};
-		D409A0D180354684A8BA6A11 /* bigcommerce-active-incident.html in Test Resources */ = {
+		D4F1A0D180354684A8BA6A11 /* bigcommerce-avalara-degraded.json in Test Resources */ = {
 			isa = PBXBuildFile;
-			fileRef = C407A0D180354684A8BA6A11 /* bigcommerce-active-incident.html */;
+			fileRef = C4F1A0D180354684A8BA6A11 /* bigcommerce-avalara-degraded.json */;
 		};
-		D410A0D180354684A8BA6A11 /* bigcommerce-maintenance.html in Test Resources */ = {
+		D409A0D180354684A8BA6A11 /* bigcommerce-active-incident.json in Test Resources */ = {
 			isa = PBXBuildFile;
-			fileRef = C408A0D180354684A8BA6A11 /* bigcommerce-maintenance.html */;
+			fileRef = C407A0D180354684A8BA6A11 /* bigcommerce-active-incident.json */;
 		};
-		D411A0D180354684A8BA6A11 /* bigcommerce-unknown-status.html in Test Resources */ = {
+		D410A0D180354684A8BA6A11 /* bigcommerce-maintenance.json in Test Resources */ = {
 			isa = PBXBuildFile;
-			fileRef = C409A0D180354684A8BA6A11 /* bigcommerce-unknown-status.html */;
+			fileRef = C408A0D180354684A8BA6A11 /* bigcommerce-maintenance.json */;
 		};
-		D412A0D180354684A8BA6A11 /* bigcommerce-missing-status.html in Test Resources */ = {
+		D411A0D180354684A8BA6A11 /* bigcommerce-unknown-status.json in Test Resources */ = {
 			isa = PBXBuildFile;
-			fileRef = C410A0D180354684A8BA6A11 /* bigcommerce-missing-status.html */;
+			fileRef = C409A0D180354684A8BA6A11 /* bigcommerce-unknown-status.json */;
+		};
+		D412A0D180354684A8BA6A11 /* bigcommerce-missing-status.json in Test Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = C410A0D180354684A8BA6A11 /* bigcommerce-missing-status.json */;
 		};
 		D413A0D180354684A8BA6A11 /* canva-operational.json in Test Resources */ = {
 			isa = PBXBuildFile;
@@ -1099,11 +1110,12 @@
 				D405A0D180354684A8BA6A11 /* aircall-resolved-incident.json in Test Resources */,
 				D406A0D180354684A8BA6A11 /* aircall-unknown-indicator.json in Test Resources */,
 				D407A0D180354684A8BA6A11 /* aircall-malformed.json in Test Resources */,
-				D408A0D180354684A8BA6A11 /* bigcommerce-operational.html in Test Resources */,
-				D409A0D180354684A8BA6A11 /* bigcommerce-active-incident.html in Test Resources */,
-				D410A0D180354684A8BA6A11 /* bigcommerce-maintenance.html in Test Resources */,
-				D411A0D180354684A8BA6A11 /* bigcommerce-unknown-status.html in Test Resources */,
-				D412A0D180354684A8BA6A11 /* bigcommerce-missing-status.html in Test Resources */,
+				D408A0D180354684A8BA6A11 /* bigcommerce-operational.json in Test Resources */,
+				D4F1A0D180354684A8BA6A11 /* bigcommerce-avalara-degraded.json in Test Resources */,
+				D409A0D180354684A8BA6A11 /* bigcommerce-active-incident.json in Test Resources */,
+				D410A0D180354684A8BA6A11 /* bigcommerce-maintenance.json in Test Resources */,
+				D411A0D180354684A8BA6A11 /* bigcommerce-unknown-status.json in Test Resources */,
+				D412A0D180354684A8BA6A11 /* bigcommerce-missing-status.json in Test Resources */,
 				D413A0D180354684A8BA6A11 /* canva-operational.json in Test Resources */,
 				D414A0D180354684A8BA6A11 /* canva-active-incident.json in Test Resources */,
 				D415A0D180354684A8BA6A11 /* canva-maintenance.json in Test Resources */,

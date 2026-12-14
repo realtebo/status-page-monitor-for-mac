@@ -24,7 +24,9 @@ import Testing
 @Test func vercelMapsKnownDegradedStatusText() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
     let provider = VercelStatusProvider(transport: VercelFixtureTransport(response: fixture("vercel-degraded")))
-    #expect(await provider.check(at: date) == .observed(ServiceObservation(condition: .degradedPerformance, activeIncidents: [], observedAt: date)))
+    let result = await provider.check(at: date)
+    #expect(result == .observed(ServiceObservation(condition: .degradedPerformance, activeIncidents: [], observedAt: date)))
+    #expect(result.displayStatus == .degraded)
 }
 
 @Test func vercelRejectsMissingBlankOrUnknownStatusText() async {

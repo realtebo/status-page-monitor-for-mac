@@ -1,0 +1,27 @@
+{
+  "status": {
+    "indicator": "minor"
+  },
+  "components": [
+    {
+      "id": "store",
+      "name": "Storefront",
+      "status": "degraded_performance",
+      "group": false
+    }
+  ],
+  "incidents": [
+    {
+      "id": "store-incident",
+      "name": "Storefront availability is degraded",
+      "status": "investigating",
+      "impact": "minor",
+      "incident_updates": [
+        {
+          "body": "Some requests are slow."
+        }
+      ]
+    }
+  ],
+  "scheduled_maintenances": []
+}

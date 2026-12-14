@@ -9,7 +9,7 @@ enum HealthTransition {
 }
 
 struct ServiceHealthPeriod: Equatable {
-    enum State { case up, down, maintenance }
+    enum State { case up, down, degraded, maintenance }
     let state: State
     let startedAt: Date
 }
@@ -26,6 +26,7 @@ struct ConfirmedServiceHealth {
     private var firstKO: [String: Date]
     private var lastKO: [String: Date]
     private var maintenanceStart: [String: Date] = [:]
+    private var degradedStart: [String: Date] = [:]
 
     init(defaults: UserDefaults) {
         self.defaults = defaults
@@ -35,6 +36,7 @@ struct ConfirmedServiceHealth {
         firstOK = [:]
         if let saved = defaults.dictionary(forKey: Self.periodsKey) as? [String: [String: Date]] {
             maintenanceStart = saved["maintenance"] ?? [:]
+            degradedStart = saved["degraded"] ?? [:]
             up = saved["up"] ?? [:]
             firstKO = saved["down"] ?? [:]
             lastKO = saved["lastKO"] ?? [:]
@@ -70,8 +72,12 @@ struct ConfirmedServiceHealth {
             guard let start = maintenanceStart[id.rawValue] else { return nil }
             return ServiceHealthPeriod(state: .maintenance, startedAt: start)
         }
+        if observation.isDegradedWithoutIncident {
+            guard let start = degradedStart[id.rawValue] else { return nil }
+            return ServiceHealthPeriod(state: .degraded, startedAt: start)
+        }
         let operational = observation.isOperational
-        guard maintenanceStart[id.rawValue] == nil, operational == isOperational(id),
+        guard maintenanceStart[id.rawValue] == nil, degradedStart[id.rawValue] == nil, operational == isOperational(id),
               let start = (operational ? up : firstKO)[id.rawValue] else { return nil }
         return ServiceHealthPeriod(state: operational ? .up : .down, startedAt: start)
     }
@@ -81,17 +87,15 @@ struct ConfirmedServiceHealth {
         let key = id.rawValue
         let operational = observation.isOperational
         let previous = isOperational(id)
-        let endedMaintenance: Bool
-        if observation.condition == .maintenance {
-            if maintenanceStart[key] == nil { maintenanceStart[key] = observation.observedAt }
-            endedMaintenance = false
-        } else {
-            endedMaintenance = maintenanceStart.removeValue(forKey: key) != nil
-        }
+        let endedMaintenance = Self.updatePeriod(&maintenanceStart, for: key, active: observation.condition == .maintenance,
+                                                 at: observation.observedAt)
+        let endedDegradation = Self.updatePeriod(&degradedStart, for: key, active: observation.isDegradedWithoutIncident,
+                                                 at: observation.observedAt)
+        let changedPeriod = endedMaintenance || endedDegradation
 
         if operational {
-            if endedMaintenance || up[key] == nil {
-                up[key] = endedMaintenance ? observation.observedAt : (lastKO[key] ?? observation.observedAt)
+            if changedPeriod || up[key] == nil {
+                up[key] = changedPeriod ? observation.observedAt : (lastKO[key] ?? observation.observedAt)
                 firstOK[key] = observation.observedAt
             } else if firstOK[key] == nil {
                 // Older builds only stored the display boundary, which could be a KO.
@@ -99,13 +103,20 @@ struct ConfirmedServiceHealth {
             }
             lastOK[key] = observation.observedAt
         } else {
-            if endedMaintenance || previous != false || firstKO[key] == nil { firstKO[key] = observation.observedAt }
+            if changedPeriod || previous != false || firstKO[key] == nil { firstKO[key] = observation.observedAt }
             up.removeValue(forKey: key)
             lastKO[key] = observation.observedAt
         }
         defaults.set(["up": up, "firstOK": firstOK, "lastOK": lastOK, "down": firstKO,
-                      "lastKO": lastKO, "maintenance": maintenanceStart], forKey: Self.periodsKey)
+                      "lastKO": lastKO, "maintenance": maintenanceStart, "degraded": degradedStart], forKey: Self.periodsKey)
         guard source == .automatic, let previous, previous != operational else { return nil }
         return operational ? .recovery : .incident
+    }
+
+    /// Returns true if this observation ends a previously recorded period.
+    private static func updatePeriod(_ starts: inout [String: Date], for key: String, active: Bool, at date: Date) -> Bool {
+        guard active else { return starts.removeValue(forKey: key) != nil }
+        if starts[key] == nil { starts[key] = date }
+        return false
     }
 }

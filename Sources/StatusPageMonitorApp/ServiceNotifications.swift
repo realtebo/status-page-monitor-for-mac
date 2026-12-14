@@ -156,6 +156,11 @@ final class ServiceNotifications: NSObject, ObservableObject, UNUserNotification
         case .incident:
             content.categoryIdentifier = incidentCategoryID
             content.userInfo = [providerIDKey: providerID.rawValue]
+            if observation.isDegradedWithoutIncident {
+                content.title = String(localized: LocalizedStringResource("Degraded performance", locale: locale))
+                content.body = String(localized: LocalizedStringResource("\(providerName) is reporting degraded performance.", locale: locale))
+                break
+            }
             content.title = String(localized: "Service issue detected", locale: locale)
             let incidentTitles = observation.activeIncidents
                 .map { $0.title.trimmingCharacters(in: .whitespacesAndNewlines) }

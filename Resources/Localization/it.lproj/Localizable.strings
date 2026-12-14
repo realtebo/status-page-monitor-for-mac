@@ -86,7 +86,12 @@
 "Check failed" = "Controllo non riuscito";
 "Waiting" = "In attesa";
 "Operational" = "Operativo";
-"Degraded performance" = "Prestazioni ridotte";
+"Degraded for less than a minute" = "Degradato da meno di un minuto";
+"Degraded for %@" = "Degradato da %@";
+"%@ is reporting degraded performance." = "%@ segnala prestazioni degradate.";
+"Degraded: %lld · Failed checks: %lld" = "Degradati: %1$lld · Controlli falliti: %2$lld";
+"Operational: %lld · With issues: %lld · Degraded: %lld · Failed checks: %lld · Maintenance: %lld" = "Operativi: %1$lld · Con problemi: %2$lld · Degradati: %3$lld · Controlli falliti: %4$lld · In manutenzione: %5$lld";
+"Degraded performance" = "Prestazioni degradate";
 "Partial outage" = "Interruzione parziale";
 "Major outage" = "Interruzione grave";
 "No active incidents." = "Nessun incidente attivo.";

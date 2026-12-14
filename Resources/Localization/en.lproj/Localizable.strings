@@ -85,6 +85,11 @@
 "Check failed" = "Check failed";
 "Waiting" = "Waiting";
 "Operational" = "Operational";
+"Degraded for less than a minute" = "Degraded for less than a minute";
+"Degraded for %@" = "Degraded for %@";
+"%@ is reporting degraded performance." = "%@ is reporting degraded performance.";
+"Degraded: %lld · Failed checks: %lld" = "Degraded: %lld · Failed checks: %lld";
+"Operational: %lld · With issues: %lld · Degraded: %lld · Failed checks: %lld · Maintenance: %lld" = "Operational: %lld · With issues: %lld · Degraded: %lld · Failed checks: %lld · Maintenance: %lld";
 "Degraded performance" = "Degraded performance";
 "Partial outage" = "Partial outage";
 "Major outage" = "Major outage";

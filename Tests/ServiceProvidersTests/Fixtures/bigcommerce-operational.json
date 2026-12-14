@@ -1,0 +1,15 @@
+{
+  "status": {
+    "indicator": "none"
+  },
+  "components": [
+    {
+      "id": "store",
+      "name": "Storefront",
+      "status": "operational",
+      "group": false
+    }
+  ],
+  "incidents": [],
+  "scheduled_maintenances": []
+}

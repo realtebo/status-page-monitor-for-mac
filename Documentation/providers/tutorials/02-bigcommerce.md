@@ -1,71 +1,28 @@
 # Implementing the BigCommerce provider
 
-This guide ports the BigCommerce parser from the VS Code extension to a native Swift provider. The page encodes its summary state in a class on `<body>` and lists unresolved incidents in a separate HTML section, so a reviewed Swift provider is clearer than a JSON manifest.
+BigCommerce publishes the page indicator, component states and open incidents in one [public JSON summary](https://status.bigcommerce.com/api/v2/summary.json). The [Swift provider](../../../Sources/ServiceProviders/BuiltIn/BigCommerceStatusProvider.swift) fetches this document once per check.
 
-## 1. Identify the source fields
+## Read the service condition
 
-The public page is [status.bigcommerce.com](https://status.bigcommerce.com/). The source extension reads the page HTML at `https://status.bigcommerce.com/` and extracts:
+| JSON field | Values | App condition |
+| --- | --- | --- |
+| `status.indicator` | `none`, `maintenance`, `minor`, `major` or `critical` | Operational, maintenance, degraded performance, or major outage for the last two |
+| `components[].status` | `operational`, `under_maintenance`, `degraded_performance`, `partial_outage`, `major_outage` | Operational, maintenance, degraded performance, partial outage, major outage |
 
-- a `status-*` token from the `<body>` class list, excluding the generic `status` and `status-index` classes;
-- incident titles from `.unresolved-incidents .unresolved-incident .incident-title .actual-title`.
+Skip entries with `group: true`, which summarize their children. Keep the ID, name and state of each affected component. Use the most severe condition reported by the page or an individual component. A partial outage on one component therefore stays red even when the summary indicator is `minor` and the incident list is empty.
 
-The indicator values used by the source extension are `none`, `maintenance`, `minor`, `major`, and `critical`. The provider maps them explicitly to the app's typed conditions.
+## Read the incidents
 
-## 2. Implement `StatusProvider`
+Use the `incidents` array for incident details. Keep the incident ID, title, lifecycle, published impact and first update body when available. Skip resolved incidents and postmortems. A missing required array or an unrecognized status produces a failed check.
 
-Add [`BigCommerceStatusProvider.swift`](../../../Sources/ServiceProviders/BuiltIn/BigCommerceStatusProvider.swift). Keep the page URL and the field rules inside this provider. The shared `URLSessionHTTPTransport` performs a bounded HTTPS GET; `HTMLStatusPageParser` uses SwiftSoup to parse the returned bytes.
+For example, BigCommerce can publish a `minor` indicator with `Avalara` and its parent group `3rd Party Services` both marked `degraded_performance`. With an empty incident list, the app shows an orange service, lists Avalara once and measures the duration from the first check that observed the degradation.
 
-The `<body>` class attribute contains several tokens, for example `status status-none status-index`. Split it on whitespace, then select the first token that starts with `status-` and is not one of the excluded generic tokens. Remove the prefix to get the source indicator. Map:
+## Verify the provider
 
-| Source token | App condition |
-| --- | --- |
-| `none` | `operational` |
-| `maintenance` | `maintenance` |
-| `minor` | `degradedPerformance` |
-| `major`, `critical` | `majorOutage` |
-
-If the body or status token is missing, return a typed missing-field failure. If the token is new, return `unrecognizedStatus`. Do not infer operational status from an absent token.
-
-## 3. Extract open incidents
-
-Select every element matching the unresolved-incident title selector and trim its text. Each title becomes a `ServiceIncident` in `activeIncidents`. A page with no matching title elements yields an empty incident list; the overall body status is still required and controls the service condition.
-
-The existing page markup does not provide the incident detail fields used by the JSON provider, so this integration includes the title only. Do not fabricate IDs, impact, summary text, or timestamps.
-
-## 4. Add deterministic fixtures
-
-Add the BigCommerce HTML files under [`Tests/ServiceProvidersTests/Fixtures`](../../../Tests/ServiceProvidersTests/Fixtures):
-
-- `bigcommerce-operational.html` — `status-none`, no open incident.
-- `bigcommerce-active-incident.html` — `status-major` and one unresolved title.
-- `bigcommerce-maintenance.html` — `status-maintenance`, which maps to maintenance rather than an outage.
-- `bigcommerce-unknown-status.html` — an unmapped status token, which must fail.
-- `bigcommerce-missing-status.html` — no `status-*` token, which must fail as a missing field.
-
-`BigCommerceProviderTests.swift` supplies a fake `HTTPTransport`; tests never fetch the live page.
-
-## 5. Verify the provider
-
-From the repository root, run:
+The [provider tests](../../../Tests/ServiceProvidersTests/BigCommerceProviderTests.swift) use a transport that accepts only the summary endpoint. The [JSON fixtures](../../../Tests/ServiceProvidersTests/Fixtures) cover the Avalara case, an active incident, operational service, maintenance and invalid indicators.
 
 ```bash
-xcodebuild -quiet \
-  -project StatusPageMonitor.xcodeproj \
-  -scheme StatusPageMonitor \
-  -configuration Debug \
-  -destination 'platform=macOS' \
-  -derivedDataPath build \
-  -clonedSourcePackagesDirPath build/SourcePackages \
-  test \
-  -only-testing:StatusPageMonitorAppTests/BigCommerceProviderTests \
-  ONLY_ACTIVE_ARCH=YES
+xcodebuild -project StatusPageMonitor.xcodeproj -scheme StatusPageMonitor \
+  -configuration Debug -destination 'platform=macOS' test \
+  -only-testing:StatusPageMonitorAppTests/BigCommerceProviderTests
 ```
-
-The expected result is four passing BigCommerce tests covering operational state, an active incident, maintenance, and missing or unknown status classes.
-
-## Common mistakes
-
-- Comparing the entire `<body class>` string: it contains unrelated classes that vary with page state.
-- Treating `status-index` as the indicator: it identifies the page layout, not service health.
-- Treating an unknown `status-*` token as operational: the provider returns a check failure so the popover can show the orange error state.
-- Adding HTML extraction to a JSON manifest: this source requires selector logic and class-token parsing, so it belongs in reviewed Swift code.

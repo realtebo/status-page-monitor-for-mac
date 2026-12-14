@@ -115,22 +115,35 @@ struct ServiceIncident: Codable, Equatable, Sendable {
     let updatedAt: Date?
 }
 
+struct AffectedServiceComponent: Codable, Equatable, Identifiable, Sendable {
+    let id: String
+    let name: String
+    let condition: ServiceCondition
+}
+
 struct ServiceObservation: Codable, Equatable, Sendable {
     let condition: ServiceCondition
     let activeIncidents: [ServiceIncident]
     let observedAt: Date
     let providerReportsHealthy: Bool?
+    let affectedComponents: [AffectedServiceComponent]?
 
     init(
         condition: ServiceCondition,
         activeIncidents: [ServiceIncident],
         observedAt: Date,
-        providerReportsHealthy: Bool? = nil
+        providerReportsHealthy: Bool? = nil,
+        affectedComponents: [AffectedServiceComponent]? = nil
     ) {
         self.condition = condition
         self.activeIncidents = activeIncidents
         self.observedAt = observedAt
         self.providerReportsHealthy = providerReportsHealthy
+        self.affectedComponents = affectedComponents
+    }
+
+    var isDegradedWithoutIncident: Bool {
+        condition == .degradedPerformance && activeIncidents.allSatisfy { $0.impact == .maintenance }
     }
 
     var isOperational: Bool {

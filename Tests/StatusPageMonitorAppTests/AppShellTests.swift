@@ -101,15 +101,16 @@ import Testing
         #expect(display.color == .blue)
     }
 
-    @Test func refreshAndMenuBarCountMaintenanceSeparately() {
+    @Test func refreshAndMenuBarCountDegradationAndFailedChecksSeparately() {
         var counts = ServiceStatusCounts()
         for result in [confirmedObservedResult(.operational), confirmedObservedResult(.maintenance),
-                       confirmedObservedResult(.majorOutage), confirmedUnreachableResult()] {
+                       confirmedObservedResult(.majorOutage), confirmedObservedResult(.degradedPerformance), confirmedUnreachableResult()] {
             counts.record(result)
         }
         #expect(counts.operational == 1)
         #expect(counts.maintenance == 1)
         #expect(counts.issues == 1)
+        #expect(counts.degraded == 1)
         #expect(counts.failed == 1)
     }
 }
@@ -121,6 +122,7 @@ import Testing
         let menu = NSMenu()
         let services = [
             service(.slack, "Slack", confirmedObservedResult(.majorOutage)),
+            service(.bigcommerce, "BigCommerce", confirmedObservedResult(.degradedPerformance)),
             service(.aircall, "Aircall", confirmedObservedResult(.maintenance)),
             service(.github, "GitHub", confirmedObservedResult(.operational)),
             service(.stripe, "Stripe", confirmedUnreachableResult()),
@@ -128,13 +130,14 @@ import Testing
         ]
         controller.addServiceItems(services, to: menu)
         let items = menu.items
-        try #require(items.map(\.isSeparatorItem) == [false, true, false, true, false, false, true, false])
+        try #require(items.map(\.isSeparatorItem) == [false, true, false, false, true, false, false, true, false])
         #expect(items[0].title.hasPrefix("🔴 Slack"))
-        #expect(items[2].title.hasPrefix("🟠 Stripe"))
-        #expect(items[4].title.hasPrefix("🔵 Aircall"))
-        #expect(items[5].title.hasPrefix("🔵 Monday"))
-        #expect(items[7].title.hasPrefix("🟢"))
-        #expect(items[7].submenu?.items.first?.title.contains("GitHub") == true)
+        #expect(items[2].title.hasPrefix("🟠 BigCommerce · "))
+        #expect(items[3].title.hasPrefix("🟠 Stripe · "))
+        #expect(items[5].title.hasPrefix("🔵 Aircall"))
+        #expect(items[6].title.hasPrefix("🔵 Monday"))
+        #expect(items[8].title.hasPrefix("🟢"))
+        #expect(items[8].submenu?.items.first?.title.contains("GitHub") == true)
     }
 
     @Test func emptySectionsDoNotAddSeparators() {
@@ -254,6 +257,60 @@ import Testing
         let stillUp = confirmedObservedResult(.operational, at: back.addingTimeInterval(900))
         _ = health.record(stillUp, for: .aircall, source: .manual)
         #expect(ConfirmedServiceHealth(defaults: defaults).period(for: .aircall, result: stillUp) == expectedUp)
+    }
+
+    @Test func degradationHasItsOwnPeriodAcrossChecksRestartsIncidentsAndRecovery() {
+        let (defaults, suiteName) = makeConfirmedHealthDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        var health = ConfirmedServiceHealth(defaults: defaults)
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let first = confirmedObservedResult(.degradedPerformance, at: start)
+        let later = confirmedObservedResult(.degradedPerformance, at: start.addingTimeInterval(60))
+        let failed = confirmedUnreachableResult(at: start.addingTimeInterval(30))
+        _ = health.record(first, for: .bigcommerce, source: .automatic)
+        _ = health.record(failed, for: .bigcommerce, source: .automatic)
+        #expect(health.period(for: .bigcommerce, result: failed) == nil)
+        #expect(first.displayStatus.detailSymbol != failed.displayStatus.detailSymbol)
+        health = ConfirmedServiceHealth(defaults: defaults)
+        _ = health.record(later, for: .bigcommerce, source: .manual)
+        #expect(health.period(for: .bigcommerce, result: later) == ServiceHealthPeriod(state: .degraded, startedAt: start))
+
+        let incidentDate = start.addingTimeInterval(120)
+        let incident = ServiceIncident(id: "a", title: "Slow responses", status: .monitoring, impact: nil,
+                                      summary: nil, url: nil, startedAt: nil, updatedAt: nil)
+        let withIncident = ProviderCheckResult.observed(ServiceObservation(
+            condition: .degradedPerformance, activeIncidents: [incident], observedAt: incidentDate))
+        _ = health.record(withIncident, for: .bigcommerce, source: .automatic)
+        #expect(withIncident.displayStatus == .issue)
+        #expect(health.period(for: .bigcommerce, result: withIncident) == ServiceHealthPeriod(state: .down, startedAt: incidentDate))
+
+        let nextStart = start.addingTimeInterval(180)
+        let next = confirmedObservedResult(.degradedPerformance, at: nextStart)
+        _ = health.record(next, for: .bigcommerce, source: .automatic)
+        #expect(health.period(for: .bigcommerce, result: next) == ServiceHealthPeriod(state: .degraded, startedAt: nextStart))
+        let recoveredAt = start.addingTimeInterval(240)
+        let recovered = confirmedObservedResult(.operational, at: recoveredAt)
+        _ = health.record(recovered, for: .bigcommerce, source: .automatic)
+        #expect(health.period(for: .bigcommerce, result: recovered) == ServiceHealthPeriod(state: .up, startedAt: recoveredAt))
+    }
+
+    @Test @MainActor func degradationLabelsUseTheSelectedLanguage() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let period = ServiceHealthPeriod(state: .degraded, startedAt: start)
+        let service = ServiceObservation(condition: .degradedPerformance, activeIncidents: [], observedAt: start)
+        for (language, short, prefix, title) in [
+            ("it", "Degradato da meno di un minuto", "Degradato da ", "Prestazioni degradate"),
+            ("en", "Degraded for less than a minute", "Degraded for ", "Degraded performance")
+        ] {
+            let locale = Locale(identifier: language)
+            #expect(String(localized: period.durationLabel(at: start, locale: locale)) == short)
+            let label = String(localized: period.durationLabel(at: start.addingTimeInterval(240), locale: locale))
+            #expect(label.hasPrefix(prefix) && label.contains("4"))
+            let alert = ServiceNotifications.makeContent(for: .incident, providerID: .bigcommerce,
+                providerName: "BigCommerce", observation: service, locale: locale)
+            #expect(alert.title == title)
+            #expect(alert.body.contains("BigCommerce"))
+        }
     }
 
     @Test func maintenanceDurationSurvivesChecksAndRestartsAndEndsAtAConfirmedChange() {

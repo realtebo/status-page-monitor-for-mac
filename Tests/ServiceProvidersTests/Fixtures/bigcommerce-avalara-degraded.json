@@ -1,0 +1,28 @@
+{
+  "status": {
+    "indicator": "minor"
+  },
+  "components": [
+    {
+      "id": "jtdvghhb6df0",
+      "name": "3rd Party Services",
+      "status": "degraded_performance",
+      "group": true
+    },
+    {
+      "id": "r83mb78jq1z2",
+      "name": "Avalara",
+      "status": "degraded_performance",
+      "group": false,
+      "group_id": "jtdvghhb6df0"
+    },
+    {
+      "id": "store",
+      "name": "Storefront",
+      "status": "operational",
+      "group": false
+    }
+  ],
+  "incidents": [],
+  "scheduled_maintenances": []
+}
