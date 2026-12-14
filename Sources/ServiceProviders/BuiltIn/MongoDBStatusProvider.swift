@@ -29,7 +29,7 @@ struct MongoDBStatusProvider: StatusProvider {
             }
             let incidents = try activeIncidents(in: root)
             let condition = !incidents.isEmpty && pageCondition == .operational ? .partialOutage : pageCondition
-            return .observed(ServiceObservation(condition: condition, activeIncidents: incidents, observedAt: date))
+            return .observed(ServiceObservation(condition: condition, activeIncidents: incidents, observedAt: date, rankIncidentsByImpact: true))
         } catch let failure as any ProviderFailure {
             return .failed(failure.checkFailure(at: date))
         } catch {
@@ -51,11 +51,13 @@ struct MongoDBStatusProvider: StatusProvider {
             switch resolvedAt {
             case .null:
                 let title = try requiredString("name", in: fields, path: "\(path)/name")
+                let impact: IncidentImpact? = try optionalEnum("impact", in: fields, path: path)
+                let status: IncidentStatus? = try optionalEnum("status", in: fields, path: path)
                 return ServiceIncident(
                     id: fields["id"]?.stringValue,
                     title: title,
-                    status: nil,
-                    impact: nil,
+                    status: status,
+                    impact: impact,
                     summary: nil,
                     url: nil,
                     startedAt: nil,
@@ -67,6 +69,16 @@ struct MongoDBStatusProvider: StatusProvider {
                 throw MongoDBProviderFailure.invalidField("\(path)/resolved_at")
             }
         }
+    }
+
+    private func optionalEnum<Value: RawRepresentable>(
+        _ key: String, in fields: [String: JSONValue], path: String
+    ) throws -> Value? where Value.RawValue == String {
+        guard fields[key] != nil else { return nil }
+        let fieldPath = "\(path)/\(key)"
+        let raw = try requiredString(key, in: fields, path: fieldPath)
+        guard let value = Value(rawValue: raw) else { throw MongoDBProviderFailure.unknownValue(fieldPath, raw) }
+        return value
     }
 
     private func object(
@@ -97,12 +109,14 @@ private enum MongoDBProviderFailure: Error, LocalizedError, ProviderFailure, Sen
     case missingField(String)
     case invalidField(String)
     case unknownIndicator(String)
+    case unknownValue(String, String)
 
     var errorDescription: String? {
         switch self {
         case .invalidRoot: "MongoDB summary must be a JSON object."
         case .missingField(let path): "MongoDB summary is missing '\(path)'."
         case .invalidField(let path): "MongoDB summary field '\(path)' has an invalid type or value."
+        case .unknownValue(let path, let value): "Unknown MongoDB value '\(value)' at '\(path)'."
         case .unknownIndicator(let value): "MongoDB status indicator '\(value)' is not mapped."
         }
     }
@@ -112,6 +126,7 @@ private enum MongoDBProviderFailure: Error, LocalizedError, ProviderFailure, Sen
         case .invalidRoot: .invalidResponse(message: errorDescription ?? "Invalid MongoDB response.")
         case .missingField(let path): .missingField(name: path)
         case .invalidField(let path): .invalidResponse(message: errorDescription ?? "Invalid field \(path).")
+        case .unknownValue(let path, let value): .unrecognizedStatus(field: path, value: value)
         case .unknownIndicator(let value): .unrecognizedStatus(field: "/status/indicator", value: value)
         }
     }

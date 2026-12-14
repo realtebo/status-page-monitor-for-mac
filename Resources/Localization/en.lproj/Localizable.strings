@@ -177,3 +177,16 @@
 "Status Page Monitor version %@ is available." = "Status Page Monitor version %@ is available.";
 "The installed app version is invalid." = "The installed app version is invalid.";
 "The published updates require Apple silicon." = "The published updates require Apple silicon.";
+
+/* Incident details */
+"%lld incidents" = "%lld incidents";
+"Major impact" = "Major impact";
+"Critical impact" = "Critical impact";
+"Minor impact" = "Minor impact";
+"No impact" = "No impact";
+"Identified" = "Identified";
+"Monitoring" = "Monitoring";
+"Investigating" = "Investigating";
+"Scheduled" = "Scheduled";
+"In progress" = "In progress";
+"Verifying" = "Verifying";

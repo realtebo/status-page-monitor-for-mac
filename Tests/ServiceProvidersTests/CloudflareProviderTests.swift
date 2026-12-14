@@ -18,9 +18,17 @@ import Testing
             return
         }
         #expect(!result.isOperational)
-        #expect(result.activeIncidents.map(\.title) == ["Workers event subscriptions", "Dashboard access", "API latency"])
-        #expect(result.activeIncidents.map(\.status) == [.identified, .investigating, .monitoring])
-        #expect(result.activeIncidents.first?.summary == "A fix is being implemented.")
+        #expect(result.activeIncidents.map(\.title) == ["Dashboard access", "Workers event subscriptions", "API latency"])
+        #expect(result.activeIncidents.map(\.status) == [.investigating, .identified, .monitoring])
+        #expect(result.activeIncidents[1].summary == "A fix is being implemented.")
+    }
+
+    @Test func singleMinorIncidentDisplaysAsDegraded() async {
+        let endpoint = URL(string: "https://www.cloudflarestatus.com/api/v2/incidents/unresolved.json")!
+        let body = #"{"incidents":[{"name":"Workers","status":"identified","impact":"minor"}]}"#
+        let response = HTTPResponse(statusCode: 200, finalURL: endpoint, mimeType: "application/json", body: Data(body.utf8))
+        let provider = CloudflareStatusProvider(transport: CloudflareFixtureTransport(response: response))
+        #expect(await provider.check(at: date).displayStatus == .degraded)
     }
 
     @Test func reportsUnknownIncidentStatusAsCheckFailure() async {

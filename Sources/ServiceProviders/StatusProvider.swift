@@ -101,6 +101,16 @@ enum IncidentImpact: String, CaseIterable, Codable, Sendable {
     case major
     case critical
     case maintenance
+
+    var severityOrder: Int {
+        switch self {
+        case .critical: 4
+        case .major: 3
+        case .minor: 2
+        case .maintenance: 1
+        case .none: 0
+        }
+    }
 }
 
 struct ServiceIncident: Codable, Equatable, Sendable {
@@ -127,19 +137,35 @@ struct ServiceObservation: Codable, Equatable, Sendable {
     let observedAt: Date
     let providerReportsHealthy: Bool?
     let affectedComponents: [AffectedServiceComponent]?
+    let highestIncidentImpact: IncidentImpact?
 
     init(
         condition: ServiceCondition,
         activeIncidents: [ServiceIncident],
         observedAt: Date,
         providerReportsHealthy: Bool? = nil,
-        affectedComponents: [AffectedServiceComponent]? = nil
+        affectedComponents: [AffectedServiceComponent]? = nil,
+        rankIncidentsByImpact: Bool = false
     ) {
-        self.condition = condition
-        self.activeIncidents = activeIncidents
+        if rankIncidentsByImpact, activeIncidents.allSatisfy({ $0.impact != nil }) {
+            self.activeIncidents = activeIncidents.sorted { $0.impact!.severityOrder > $1.impact!.severityOrder }
+            highestIncidentImpact = self.activeIncidents.first?.impact
+        } else {
+            self.activeIncidents = activeIncidents
+            highestIncidentImpact = nil
+        }
+        switch highestIncidentImpact {
+        case .major, .critical: self.condition = .majorOutage
+        case .minor: self.condition = .degradedPerformance
+        default: self.condition = condition
+        }
         self.observedAt = observedAt
         self.providerReportsHealthy = providerReportsHealthy
         self.affectedComponents = affectedComponents
+    }
+
+    var isDegraded: Bool {
+        highestIncidentImpact == .minor || isDegradedWithoutIncident
     }
 
     var isDegradedWithoutIncident: Bool {

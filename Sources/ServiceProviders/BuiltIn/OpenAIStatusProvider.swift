@@ -1,12 +1,7 @@
 import Foundation
-import SwiftSoup
 
 struct OpenAIStatusProvider: StatusProvider {
-    private static let statusPageURL = URL(string: "https://status.openai.com/")!
-    private static let statusSelector = #"[data-testid="heads-up"] > div > div:first-child"#
-    private static let operationalText = "We’re fully operational"
-    private static let issueText = "We’re currently experiencing issues"
-
+    private static let summaryURL = URL(string: "https://status.openai.com/api/v2/summary.json")!
     private let transport: any HTTPTransport
     var definition: ServiceDefinition { BuiltInServiceCatalog.definition(for: .openai)! }
 
@@ -16,35 +11,14 @@ struct OpenAIStatusProvider: StatusProvider {
 
     func check(at date: Date) async -> ProviderCheckResult {
         do {
-            let response = try await transport.get(Self.statusPageURL)
-            let document = try HTMLStatusPageParser.parse(response.body, baseURL: response.finalURL)
-            let elements = try HTMLStatusPageParser.matchingElements(Self.statusSelector, in: document)
-            guard let statusElement = elements.first else {
-                throw HTMLParsingFailure.noMatchingElement(Self.statusSelector)
+            let response = try await transport.get(Self.summaryURL)
+            guard response.body.count <= HTTPResponseLimits.maximumBodyBytes else {
+                throw JSONResponseParserError.responseTooLarge(maximumBytes: HTTPResponseLimits.maximumBodyBytes)
             }
-            let statusText = try HTMLStatusPageParser.text(of: statusElement, selectedBy: Self.statusSelector)
-
-            if statusText == Self.operationalText {
-                return .observed(ServiceObservation(condition: .operational, activeIncidents: [], observedAt: date))
-            }
-
-            if statusText == Self.issueText {
-                let issue = ServiceIncident(
-                    id: nil,
-                    title: statusText,
-                    status: nil,
-                    impact: nil,
-                    summary: nil,
-                    url: nil,
-                    startedAt: nil,
-                    updatedAt: nil
-                )
-                return .observed(
-                    ServiceObservation(condition: .partialOutage, activeIncidents: [issue], observedAt: date)
-                )
-            }
-
-            throw OpenAIProviderFailure.unknownStatusText(statusText)
+            let decoder = JSONDecoder()
+            decoder.keyDecodingStrategy = .convertFromSnakeCase
+            let summary = try decoder.decode(OpenAISummary.self, from: response.body)
+            return .observed(try summary.observation(at: date))
         } catch let failure as any ProviderFailure {
             return .failed(failure.checkFailure(at: date))
         } catch {
@@ -53,20 +27,46 @@ struct OpenAIStatusProvider: StatusProvider {
     }
 }
 
-private enum OpenAIProviderFailure: Error, LocalizedError, ProviderFailure, Sendable {
-    case unknownStatusText(String)
-
-    var errorDescription: String? {
-        switch self {
-        case .unknownStatusText(let value): "OpenAI status text '\(value)' is not mapped."
-        }
+private struct OpenAISummary: Decodable {
+    struct Status: Decodable { let indicator: IncidentImpact }
+    struct Incident: Decodable {
+        struct Update: Decodable { let body: String }
+        let id: String
+        let name: String
+        let status: String
+        let impact: IncidentImpact
+        let incidentUpdates: [Update]?
     }
 
-    var checkFailureReason: CheckFailureReason {
-        switch self {
-        case .unknownStatusText(let value): .unrecognizedStatus(field: Self.statusSelectorPath, value: value)
-        }
-    }
+    let status: Status
+    let incidents: [Incident]
 
-    private static let statusSelectorPath = #"[data-testid="heads-up"] > div > div:first-child"#
+    func observation(at date: Date) throws -> ServiceObservation {
+        let condition: ServiceCondition = switch status.indicator {
+        case .none: .operational
+        case .minor: .degradedPerformance
+        case .major, .critical: .majorOutage
+        case .maintenance: .maintenance
+        }
+
+        var active: [ServiceIncident] = []
+        for (index, incident) in incidents.enumerated() {
+            if ["resolved", "postmortem", "completed"].contains(incident.status) { continue }
+            guard let phase = IncidentStatus(rawValue: incident.status) else {
+                throw OpenAISummaryError(checkFailureReason: .unrecognizedStatus(field: "/incidents/\(index)/status", value: incident.status))
+            }
+            guard !incident.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw OpenAISummaryError(checkFailureReason: .missingField(name: "/incidents/\(index)/name"))
+            }
+            active.append(ServiceIncident(id: incident.id, title: incident.name, status: phase,
+                                          impact: incident.impact, summary: incident.incidentUpdates?.first?.body,
+                                          url: nil, startedAt: nil, updatedAt: nil))
+        }
+
+        return ServiceObservation(condition: condition, activeIncidents: active, observedAt: date, rankIncidentsByImpact: true)
+    }
+}
+
+private struct OpenAISummaryError: ProviderFailure {
+    let checkFailureReason: CheckFailureReason
 }

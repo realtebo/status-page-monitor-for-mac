@@ -22,19 +22,12 @@ struct CloudflareStatusProvider: StatusProvider {
             guard case .object(let root) = document else { throw CloudflareProviderFailure.invalidRoot }
 
             let incidents = try activeIncidents(in: root)
-            let condition: ServiceCondition
-            if incidents.contains(where: { $0.impact == .major || $0.impact == .critical }) {
-                condition = .majorOutage
-            } else if incidents.contains(where: { $0.impact == .minor }) {
-                condition = .degradedPerformance
-            } else {
-                condition = .operational
-            }
             return .observed(
                 ServiceObservation(
-                    condition: condition,
+                    condition: .operational,
                     activeIncidents: incidents,
-                    observedAt: date
+                    observedAt: date,
+                    rankIncidentsByImpact: true
                 )
             )
         } catch let failure as any ProviderFailure {

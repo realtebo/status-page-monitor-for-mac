@@ -733,7 +733,7 @@ extension ProviderCheckResult {
     var displayStatus: ServiceDisplayStatus {
         switch self {
         case .observed(let observation) where observation.condition == .maintenance: .maintenance
-        case .observed(let observation) where observation.isDegradedWithoutIncident: .degraded
+        case .observed(let observation) where observation.isDegraded: .degraded
         case .observed(let observation): observation.isOperational ? .operational : .issue
         case .failed: .failed
         }
@@ -905,6 +905,65 @@ private extension ServiceObservation {
     }
 }
 
+private extension IncidentImpact {
+    var menuColor: Color {
+        switch self {
+        case .critical, .major: .red
+        case .minor: .orange
+        case .maintenance: .blue
+        case .none: .secondary
+        }
+    }
+
+    var menuLabel: LocalizedStringKey {
+        switch self {
+        case .critical: "Critical impact"
+        case .major: "Major impact"
+        case .minor: "Minor impact"
+        case .maintenance: "Maintenance"
+        case .none: "No impact"
+        }
+    }
+}
+
+private struct IncidentMenuLabel: View {
+    let incident: ServiceIncident
+    let color: Color
+
+    private var phase: LocalizedStringKey? {
+        switch incident.status {
+        case .identified: "Identified"
+        case .monitoring: "Monitoring"
+        case .investigating: "Investigating"
+        case .scheduled: "Scheduled"
+        case .inProgress: "In progress"
+        case .verifying: "Verifying"
+        case nil: nil
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "circle.fill").font(.caption).foregroundStyle(color).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: incident.title).fontWeight(.medium)
+                if incident.impact != nil || phase != nil {
+                    HStack(spacing: 4) {
+                        if let impact = incident.impact { Text(impact.menuLabel) }
+                        if let phase {
+                            if incident.impact != nil { Text(verbatim: "·") }
+                            Text(phase)
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct AffectedComponentLabel: View {
     let component: AffectedServiceComponent
     @Environment(\.locale) private var locale
@@ -1071,6 +1130,10 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             }
         case .operational: break
         }
+        if case .observed(let observation) = provider.result, observation.highestIncidentImpact != nil,
+           observation.activeIncidents.count > 1 {
+            suffix = string("\(observation.activeIncidents.count) incidents")
+        }
         if provider.isChecking && !provider.isOperational { suffix = string("Checking") }
         let row = menu.addItem(withTitle: marker + provider.name + (suffix.map { " · " + $0 } ?? ""),
                                action: nil, keyEquivalent: "")
@@ -1112,13 +1175,10 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
     private func addProviderDetails(_ result: ProviderCheckResult, for provider: StatusMenuService, to menu: NSMenu) {
         let status = result.displayStatus
-        addInformation(HStack(spacing: 6) {
-            Image(systemName: status == .failed ? status.detailSymbol : "circle.fill")
-                .foregroundStyle(status.color)
-                .font(.caption)
-                .accessibilityLabel(Text(status.label))
-            Text(verbatim: provider.name).font(.headline)
-        }.padding(.top, 3), to: menu)
+        addInformation(Text(verbatim: provider.name)
+            .font(.headline)
+            .accessibilityValue(Text(status.label))
+            .padding(.top, 3), to: menu)
 
         switch result {
         case .observed(let observation):
@@ -1127,7 +1187,11 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
                 addInformation(Text(conditionName(observation.condition, locale: language.locale)), to: menu)
             }
             for incident in observation.activeIncidents {
-                addInformation(Text(verbatim: incident.title).fontWeight(.medium), to: menu)
+                if let impact = incident.impact {
+                    addInformation(IncidentMenuLabel(incident: incident, color: impact.menuColor), to: menu)
+                } else {
+                    addInformation(Text(verbatim: incident.title).fontWeight(.medium), to: menu)
+                }
             }
             if let components = observation.affectedComponents {
                 for component in components { addInformation(AffectedComponentLabel(component: component), to: menu) }

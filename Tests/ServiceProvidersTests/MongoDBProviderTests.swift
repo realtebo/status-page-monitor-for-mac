@@ -36,6 +36,34 @@ import Testing
     #expect(await malformed.check(at: date) == .failed(CheckFailure(reason: .invalidResponse(message: "The endpoint did not return valid JSON."), attemptedAt: date)))
 }
 
+@Test func mongodbUsesTheWorstOpenImpactAndKeepsEachIncidentPhase() async {
+    let endpoint = URL(string: "https://status.mongodb.com/api/v2/summary.json")!
+    let body = """
+    {"status":{"indicator":"minor"},"incidents":[
+      {"name":"Azure","impact":"minor","status":"identified","resolved_at":null},
+      {"name":"AWS","impact":"major","status":"monitoring","resolved_at":null}
+    ]}
+    """
+    for awsResolved in [false, true] {
+        let json = awsResolved ? body.replacingOccurrences(of: #""monitoring","resolved_at":null"#,
+                                                           with: #""resolved","resolved_at":"2026-12-14""#) : body
+        let response = HTTPResponse(statusCode: 200, finalURL: endpoint, mimeType: "application/json", body: Data(json.utf8))
+        let provider = MongoDBStatusProvider(transport: MongoDBFixtureTransport(response: response))
+        let result = await provider.check(at: Date())
+        guard case .observed(let observation) = result else {
+            Issue.record("Expected an observation")
+            return
+        }
+        #expect(result.displayStatus == (awsResolved ? .degraded : .issue))
+        #expect(observation.activeIncidents.compactMap(\.impact) == (awsResolved ? [.minor] : [.major, .minor]))
+        #expect(observation.activeIncidents.compactMap(\.status) == (awsResolved ? [.identified] : [.monitoring, .identified]))
+        var counts = ServiceStatusCounts()
+        counts.record(result)
+        #expect(counts.degraded == (awsResolved ? 1 : 0))
+        #expect(counts.issues == (awsResolved ? 0 : 1))
+    }
+}
+
 private func fixture(_ name: String) -> HTTPResponse {
     let bundle = Bundle(for: MongoDBTestBundleAnchor.self)
     let url = bundle.url(forResource: name, withExtension: "json")!

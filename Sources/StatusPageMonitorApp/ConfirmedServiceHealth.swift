@@ -72,7 +72,7 @@ struct ConfirmedServiceHealth {
             guard let start = maintenanceStart[id.rawValue] else { return nil }
             return ServiceHealthPeriod(state: .maintenance, startedAt: start)
         }
-        if observation.isDegradedWithoutIncident {
+        if observation.isDegraded {
             guard let start = degradedStart[id.rawValue] else { return nil }
             return ServiceHealthPeriod(state: .degraded, startedAt: start)
         }
@@ -89,7 +89,7 @@ struct ConfirmedServiceHealth {
         let previous = isOperational(id)
         let endedMaintenance = Self.updatePeriod(&maintenanceStart, for: key, active: observation.condition == .maintenance,
                                                  at: observation.observedAt)
-        let endedDegradation = Self.updatePeriod(&degradedStart, for: key, active: observation.isDegradedWithoutIncident,
+        let endedDegradation = Self.updatePeriod(&degradedStart, for: key, active: observation.isDegraded,
                                                  at: observation.observedAt)
         let changedPeriod = endedMaintenance || endedDegradation
 
