@@ -39,10 +39,22 @@ private struct OpenAISummaryTransport: HTTPTransport {
 
 @Test(arguments: [
     #"{"status":{"indicator":"unexpected"},"incidents":[]}"#,
-    #"{"status":{"indicator":"minor"}}"#,
+    #"{"status":{"indicator":"minor"},"incidents":null}"#,
     #"{"status":{"indicator":"minor"},"incidents":[{"id":"a","name":"Issue","status":"monitoring","impact":"unknown"}]}"#
 ])
 func openAIRejectsInvalidSummaries(_ json: String) async {
     let result = await OpenAIStatusProvider(transport: OpenAISummaryTransport(json: json)).check(at: Date())
     #expect(result.displayStatus == .failed)
+}
+
+@Test(arguments: ["none", "minor"])
+func openAIUsesReportedStatusWhenIncidentsAreOmitted(_ indicator: String) async {
+    let transport = OpenAISummaryTransport(json: #"{"status":{"indicator":"\#(indicator)"}}"#)
+    let result = await OpenAIStatusProvider(transport: transport).check(at: Date())
+    guard case .observed(let observation) = result else {
+        Issue.record("Expected an observation without incidents")
+        return
+    }
+    #expect(observation.activeIncidents.isEmpty)
+    #expect(result.displayStatus == (indicator == "none" ? .operational : .degraded))
 }

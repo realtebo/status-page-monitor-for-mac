@@ -41,6 +41,14 @@ private struct OpenAISummary: Decodable {
     let status: Status
     let incidents: [Incident]
 
+    private enum CodingKeys: CodingKey { case status, incidents }
+
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        status = try fields.decode(Status.self, forKey: .status)
+        incidents = fields.contains(.incidents) ? try fields.decode([Incident].self, forKey: .incidents) : []
+    }
+
     func observation(at date: Date) throws -> ServiceObservation {
         let condition: ServiceCondition = switch status.indicator {
         case .none: .operational
