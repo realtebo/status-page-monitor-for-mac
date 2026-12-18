@@ -93,6 +93,13 @@ private final class MonitoringModel: ObservableObject {
         }
     }
 
+    @Published var isMeilisearchEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(isMeilisearchEnabled, forKey: Self.meilisearchEnabledDefaultsKey)
+            restartProviderSchedule(checkImmediately: isMeilisearchEnabled)
+        }
+    }
+
     @Published var isBigCommerceEnabled: Bool {
         didSet {
             UserDefaults.standard.set(isBigCommerceEnabled, forKey: Self.bigCommerceEnabledDefaultsKey)
@@ -206,6 +213,7 @@ private final class MonitoringModel: ObservableObject {
     }
 
     @Published private(set) var aircallResult: ProviderCheckResult?
+    @Published private(set) var meilisearchResult: ProviderCheckResult?
     @Published private(set) var bigCommerceResult: ProviderCheckResult?
     @Published private(set) var canvaResult: ProviderCheckResult?
     @Published private(set) var cloudflareResult: ProviderCheckResult?
@@ -222,6 +230,7 @@ private final class MonitoringModel: ObservableObject {
     @Published private(set) var stripeResult: ProviderCheckResult?
     @Published private(set) var vercelResult: ProviderCheckResult?
     @Published private(set) var isCheckingAircall = false
+    @Published private(set) var isCheckingMeilisearch = false
     @Published private(set) var isCheckingBigCommerce = false
     @Published private(set) var isCheckingCanva = false
     @Published private(set) var isCheckingCloudflare = false
@@ -239,6 +248,7 @@ private final class MonitoringModel: ObservableObject {
     @Published private(set) var isCheckingVercel = false
 
     private static let enabledDefaultsKey = "monitor.aircall.enabled"
+    private static let meilisearchEnabledDefaultsKey = "monitor.meilisearch.enabled"
     private static let bigCommerceEnabledDefaultsKey = "monitor.bigcommerce.enabled"
     private static let canvaEnabledDefaultsKey = "monitor.canva.enabled"
     private static let cloudflareEnabledDefaultsKey = "monitor.cloudflare.enabled"
@@ -267,6 +277,7 @@ private final class MonitoringModel: ObservableObject {
     private init() {
         let defaults = UserDefaults.standard
         isAircallEnabled = defaults.object(forKey: Self.enabledDefaultsKey) as? Bool ?? false
+        isMeilisearchEnabled = defaults.object(forKey: Self.meilisearchEnabledDefaultsKey) as? Bool ?? false
         isBigCommerceEnabled = defaults.object(forKey: Self.bigCommerceEnabledDefaultsKey) as? Bool ?? false
         isCanvaEnabled = defaults.object(forKey: Self.canvaEnabledDefaultsKey) as? Bool ?? false
         isCloudflareEnabled = defaults.object(forKey: Self.cloudflareEnabledDefaultsKey) as? Bool ?? false
@@ -321,6 +332,36 @@ private final class MonitoringModel: ObservableObject {
                 )
             )
             aircallResult = result
+            return result
+        }
+    }
+
+    private func checkMeilisearchNow() async -> ProviderCheckResult? {
+        guard isMeilisearchEnabled, !isCheckingMeilisearch else { return nil }
+        isCheckingMeilisearch = true
+        defer { isCheckingMeilisearch = false }
+
+        let attemptedAt = Date()
+        do {
+            guard let manifestURL = Bundle.main.url(forResource: "meilisearch", withExtension: "json") else {
+                throw MeilisearchSetupError.missingManifest
+            }
+            let manifestData = try Data(contentsOf: manifestURL)
+            let provider = try JSONManifestStatusProvider(
+                manifestData: manifestData,
+                transport: URLSessionHTTPTransport()
+            )
+            let result = await provider.check(at: attemptedAt)
+            meilisearchResult = result
+            return result
+        } catch {
+            let result = ProviderCheckResult.failed(
+                CheckFailure(
+                    reason: .invalidDefinition(message: error.localizedDescription),
+                    attemptedAt: attemptedAt
+                )
+            )
+            meilisearchResult = result
             return result
         }
     }
@@ -480,6 +521,7 @@ private final class MonitoringModel: ObservableObject {
     var statusMenuServices: [StatusMenuService] {
         [
             statusMenuService(.aircall, "Aircall", isAircallEnabled, isCheckingAircall, aircallResult) { await self.checkAircallNow() },
+            statusMenuService(.meilisearch, "Meilisearch", isMeilisearchEnabled, isCheckingMeilisearch, meilisearchResult) { await self.checkMeilisearchNow() },
             statusMenuService(.bigcommerce, "BigCommerce", isBigCommerceEnabled, isCheckingBigCommerce, bigCommerceResult) { await self.checkBigCommerceNow() },
             statusMenuService(.canva, "Canva", isCanvaEnabled, isCheckingCanva, canvaResult) { await self.checkCanvaNow() },
             statusMenuService(.cloudflare, "Cloudflare", isCloudflareEnabled, isCheckingCloudflare, cloudflareResult) { await self.checkCloudflareNow() },
@@ -682,7 +724,7 @@ private final class MonitoringModel: ObservableObject {
     }
 
     private var hasEnabledProviders: Bool {
-        isAircallEnabled || isBigCommerceEnabled || isCanvaEnabled || isCloudflareEnabled ||
+        isAircallEnabled || isMeilisearchEnabled || isBigCommerceEnabled || isCanvaEnabled || isCloudflareEnabled ||
         isCloudwaysEnabled || isGitHubEnabled || isHubSpotEnabled || isMongoDBEnabled ||
         isMondayEnabled || isNgrokEnabled || isOpenAIEnabled || isRegisterEnabled ||
         isPayPalEnabled || isSlackEnabled || isStripeEnabled || isVercelEnabled
@@ -1182,7 +1224,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
         switch result {
         case .observed(let observation):
-            guard status != .operational else { return }
+            guard status != .operational || !observation.activeIncidents.isEmpty else { return }
             if observation.needsConditionLabel {
                 addInformation(Text(conditionName(observation.condition, locale: language.locale)), to: menu)
             }
@@ -1445,6 +1487,12 @@ private struct DashboardView: View {
                 checkNow: { Task { await monitor.refreshManually(.aircall) } }
             ),
             ProviderConfigurationRow(
+                serviceID: .meilisearch,
+                isEnabled: $monitor.isMeilisearchEnabled,
+                isChecking: monitor.isCheckingMeilisearch,
+                checkNow: { Task { await monitor.refreshManually(.meilisearch) } }
+            ),
+            ProviderConfigurationRow(
                 serviceID: .bigcommerce,
                 isEnabled: $monitor.isBigCommerceEnabled,
                 isChecking: monitor.isCheckingBigCommerce,
@@ -1631,5 +1679,13 @@ private enum AircallSetupError: LocalizedError {
 
     var errorDescription: String? {
         "The bundled Aircall configuration could not be found."
+    }
+}
+
+private enum MeilisearchSetupError: LocalizedError {
+    case missingManifest
+
+    var errorDescription: String? {
+        "The bundled Meilisearch configuration could not be found."
     }
 }

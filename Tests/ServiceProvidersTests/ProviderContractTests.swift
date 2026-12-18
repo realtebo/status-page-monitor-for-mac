@@ -2,9 +2,10 @@ import Foundation
 import Testing
 @testable import StatusPageMonitor
 
-@Test func builtInCatalogContainsAllSixteenServicesInSourceOrder() {
+@Test func builtInCatalogContainsAllServicesInSourceOrder() {
     #expect(BuiltInServiceCatalog.definitions.map(\.id) == [
         .aircall,
+        .meilisearch,
         .bigcommerce,
         .canva,
         .cloudflare,
@@ -30,6 +31,7 @@ import Testing
 
     #expect(actual == [
         .aircall: "https://status.aircall.com/",
+        .meilisearch: "https://status.meilisearch.com/en",
         .bigcommerce: "https://status.bigcommerce.com/",
         .canva: "https://www.canvastatus.com/",
         .cloudflare: "https://www.cloudflarestatus.com/",

@@ -280,6 +280,7 @@
 			isa = PBXGroup;
 			children = (
 				C301A0D180354684A8BA6A11 /* aircall.json */,
+				EE01A0D180354684A8BA6A11 /* meilisearch.json */,
 			);
 			path = Resources/ProviderManifests;
 			sourceTree = "<group>";
@@ -532,6 +533,12 @@
 			isa = PBXFileReference;
 			lastKnownFileType = text.json;
 			path = aircall.json;
+			sourceTree = "<group>";
+		};
+		EE01A0D180354684A8BA6A11 /* meilisearch.json */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.json;
+			path = meilisearch.json;
 			sourceTree = "<group>";
 		};
 		C401A0D180354684A8BA6A11 /* aircall-operational.json */ = {
@@ -858,9 +865,17 @@
 			isa = PBXBuildFile;
 			fileRef = C301A0D180354684A8BA6A11 /* aircall.json */;
 		};
+		EE02A0D180354684A8BA6A11 /* meilisearch.json in App Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = EE01A0D180354684A8BA6A11 /* meilisearch.json */;
+		};
 		D402A0D180354684A8BA6A11 /* aircall.json in Test Resources */ = {
 			isa = PBXBuildFile;
 			fileRef = C301A0D180354684A8BA6A11 /* aircall.json */;
+		};
+		EE03A0D180354684A8BA6A11 /* meilisearch.json in Test Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = EE01A0D180354684A8BA6A11 /* meilisearch.json */;
 		};
 		D403A0D180354684A8BA6A11 /* aircall-operational.json in Test Resources */ = {
 			isa = PBXBuildFile;
@@ -1061,6 +1076,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D401A0D180354684A8BA6A11 /* aircall.json in App Resources */,
+				EE02A0D180354684A8BA6A11 /* meilisearch.json in App Resources */,
 				D466A0D180354684A8BA6A11 /* Localizable.strings in App Resources */,
 				D499A0D180354684A8BA6A11 /* Assets.xcassets in App Resources */,
 			);
@@ -1104,6 +1120,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D402A0D180354684A8BA6A11 /* aircall.json in Test Resources */,
+				EE03A0D180354684A8BA6A11 /* meilisearch.json in Test Resources */,
 				D403A0D180354684A8BA6A11 /* aircall-operational.json in Test Resources */,
 				D4F0A0D180354684A8BA6A11 /* aircall-maintenance.json in Test Resources */,
 				D404A0D180354684A8BA6A11 /* aircall-active-incident.json in Test Resources */,
@@ -1273,7 +1290,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 				INFOPLIST_KEY_LSUIElement = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				MARKETING_VERSION = 1.2.1;
+				MARKETING_VERSION = 1.3.0;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = org.statuspagemonitor.mac;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1292,7 +1309,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 				INFOPLIST_KEY_LSUIElement = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				MARKETING_VERSION = 1.2.1;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.statuspagemonitor.mac;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 6.0;

@@ -58,3 +58,33 @@ func openAIUsesReportedStatusWhenIncidentsAreOmitted(_ indicator: String) async 
     #expect(observation.activeIncidents.isEmpty)
     #expect(result.displayStatus == (indicator == "none" ? .operational : .degraded))
 }
+
+@Test(arguments: ["none", "major"])
+func openAINoImpactNoticePreservesOverallStatus(_ indicator: String) async throws {
+    let json = """
+    {"status":{"indicator":"\(indicator)"},"incidents":[
+      {"id":"support","name":"Issue creating new support requests","status":"monitoring","impact":"none"}
+    ]}
+    """
+    let result = await OpenAIStatusProvider(transport: OpenAISummaryTransport(json: json)).check(at: Date())
+    guard case .observed(let observation) = result else {
+        Issue.record("Expected an OpenAI observation")
+        return
+    }
+    #expect(result.displayStatus == (indicator == "none" ? .operational : .issue))
+    #expect(observation.isOperational == (indicator == "none"))
+    let notice = try #require(observation.activeIncidents.first)
+    #expect(notice.impact == IncidentImpact.none)
+    #expect(notice.status == .monitoring)
+}
+
+@Test func openAINoImpactNoticeDoesNotHideDegradation() async {
+    let json = """
+    {"status":{"indicator":"none"},"incidents":[
+      {"id":"support","name":"Support","status":"monitoring","impact":"none"},
+      {"id":"api","name":"API errors","status":"investigating","impact":"minor"}
+    ]}
+    """
+    let result = await OpenAIStatusProvider(transport: OpenAISummaryTransport(json: json)).check(at: Date())
+    #expect(result.displayStatus == .degraded)
+}

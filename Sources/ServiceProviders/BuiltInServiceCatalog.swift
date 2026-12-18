@@ -3,6 +3,7 @@ import Foundation
 enum BuiltInServiceCatalog {
     static let definitions: [ServiceDefinition] = [
         service(.aircall, "Aircall", "https://status.aircall.com/"),
+        service(.meilisearch, "Meilisearch", "https://status.meilisearch.com/en"),
         service(.bigcommerce, "BigCommerce", "https://status.bigcommerce.com/"),
         service(.canva, "Canva", "https://www.canvastatus.com/"),
         service(.cloudflare, "Cloudflare", "https://www.cloudflarestatus.com/"),

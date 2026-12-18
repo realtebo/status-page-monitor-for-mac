@@ -71,7 +71,11 @@ private struct OpenAISummary: Decodable {
                                           url: nil, startedAt: nil, updatedAt: nil))
         }
 
-        return ServiceObservation(condition: condition, activeIncidents: active, observedAt: date, rankIncidentsByImpact: true)
+        let operational = condition == .operational && active.allSatisfy { $0.impact == IncidentImpact.none }
+        return ServiceObservation(
+            condition: condition, activeIncidents: active, observedAt: date,
+            providerReportsHealthy: operational, rankIncidentsByImpact: true
+        )
     }
 }
 

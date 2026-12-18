@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "service": {
+    "id": "meilisearch",
+    "displayName": "Meilisearch",
+    "statusPageURL": "https://status.meilisearch.com/en",
+    "attribution": {
+      "publisherName": "Meilisearch"
+    }
+  },
+  "check": {
+    "method": "GET",
+    "requestURL": "https://status.meilisearch.com/index.json",
+    "format": "json",
+    "json": {
+      "condition": {
+        "pointer": "/data/attributes/aggregate_state",
+        "values": {
+          "operational": "operational",
+          "degraded": "degradedPerformance",
+          "downtime": "majorOutage",
+          "maintenance": "maintenance"
+        }
+      }
+    }
+  }
+}

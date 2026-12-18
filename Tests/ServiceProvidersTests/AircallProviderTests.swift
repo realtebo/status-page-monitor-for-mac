@@ -141,3 +141,26 @@ private final class ProviderTestBundleAnchor: NSObject {}
 private enum ProviderFixtureError: Error {
     case missingResource(String)
 }
+
+@Test func meilisearchAggregateState() async throws {
+    let manifest = try bundledJSON(named: "meilisearch", in: Bundle(for: ProviderTestBundleAnchor.self))
+    let url = URL(string: "https://status.meilisearch.com/index.json")!
+    let cases: [(String, ServiceCondition?)] = [
+        ("operational", .operational), ("maintenance", .maintenance),
+        ("degraded", .degradedPerformance), ("downtime", .majorOutage), ("unknown", nil)
+    ]
+    for (state, expected) in cases {
+        let body = Data(#"{"data":{"attributes":{"aggregate_state":"\#(state)"}}}"#.utf8)
+        let response = HTTPResponse(statusCode: 200, finalURL: url, mimeType: "application/json", body: body)
+        let provider = try JSONManifestStatusProvider(
+            manifestData: manifest, transport: FixtureHTTPTransport(expectedURL: url, response: response)
+        )
+        let date = Date()
+        let result = await provider.check(at: date)
+        if let expected {
+            #expect(result == .observed(ServiceObservation(condition: expected, activeIncidents: [], observedAt: date)))
+        } else if case .observed = result {
+            Issue.record("Unexpected Meilisearch state accepted")
+        }
+    }
+}

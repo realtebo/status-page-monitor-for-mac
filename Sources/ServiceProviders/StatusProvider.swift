@@ -23,6 +23,7 @@ struct ServiceID: Codable, Hashable, Identifiable, RawRepresentable, Sendable {
     }
 
     static let aircall = Self(validatedRawValue: "aircall")
+    static let meilisearch = Self(validatedRawValue: "meilisearch")
     static let bigcommerce = Self(validatedRawValue: "bigcommerce")
     static let canva = Self(validatedRawValue: "canva")
     static let cloudflare = Self(validatedRawValue: "cloudflare")
