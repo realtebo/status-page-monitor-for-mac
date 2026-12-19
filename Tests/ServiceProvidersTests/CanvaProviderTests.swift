@@ -16,7 +16,7 @@ import Testing
         Issue.record("The active Canva incident did not produce an observation.")
         return
     }
-    #expect(observation.condition == .operational)
+    #expect(observation.condition == .majorOutage)
     #expect(observation.activeIncidents.count == 1)
     #expect(incident.title == "Uploads are delayed")
     #expect(incident.status == .investigating)

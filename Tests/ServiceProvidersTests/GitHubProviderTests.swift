@@ -16,23 +16,16 @@ import Testing
         Issue.record("The GitHub incident was not returned.")
         return
     }
-    #expect(observation.condition == .operational)
+    #expect(observation.condition == .majorOutage)
     #expect(observation.activeIncidents.count == 1)
     #expect(incident.title == "Git operations are delayed")
     #expect(incident.status == .investigating)
     #expect(incident.summary == "We are investigating delayed Git operations.")
 }
 
-@Test func githubMapsScheduledMaintenance() async {
-    let date = Date(timeIntervalSince1970: 1_800_000_000)
+@Test func githubFutureMaintenanceIsNotActive() async {
     let provider = GitHubStatusProvider(transport: GitHubFixtureTransport(response: fixture("github-maintenance")))
-    let result = await provider.check(at: date)
-    guard case .observed(let observation) = result, let maintenance = observation.activeIncidents.first else {
-        Issue.record("The GitHub maintenance was not returned.")
-        return
-    }
-    #expect(observation.condition == .maintenance)
-    #expect(maintenance.impact == .maintenance)
+    #expect(await provider.check(at: Date()).displayStatus == .operational)
 }
 
 @Test func githubOmitsResolvedAndCompletedRecords() async {

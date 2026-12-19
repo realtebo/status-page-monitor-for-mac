@@ -1,5 +1,9 @@
 # Implementing the HubSpot provider
 
+The app checks the [JSON summary](https://status.hubspot.com/api/v2/summary.json) using the [shared Statuspage reader](../../../Sources/ServiceProviders/JSON/StatuspageSummary.swift). The [provider contract tests](../../../Tests/ServiceProvidersTests/ProviderContractTests.swift) cover incident priority, maintenance, and invalid responses.
+
+## Historical HTML implementation (test target only)
+
 This tutorial ports the HubSpot checker from the VS Code extension. Unlike a simple status-class parser, it checks open incidents first, then reads the overall status class or a known status label.
 
 ## 1. Identify the selectors
@@ -15,7 +19,7 @@ If an incident title exists, it takes precedence over summary state and is repor
 
 ## 2. Map status values
 
-Add [`HubSpotStatusProvider.swift`](../../../Sources/ServiceProviders/BuiltIn/HubSpotStatusProvider.swift). The explicit suffix mapping is:
+Add [`LegacyHubSpotStatusProvider.swift`](../../../Tests/ServiceProvidersTests/HTMLReferences/LegacyHubSpotStatusProvider.swift). The explicit suffix mapping is:
 
 | Body suffix | App condition |
 | --- | --- |

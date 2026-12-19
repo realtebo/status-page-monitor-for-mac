@@ -40,7 +40,7 @@ private struct OpenAISummaryTransport: HTTPTransport {
 @Test(arguments: [
     #"{"status":{"indicator":"unexpected"},"incidents":[]}"#,
     #"{"status":{"indicator":"minor"},"incidents":null}"#,
-    #"{"status":{"indicator":"minor"},"incidents":[{"id":"a","name":"Issue","status":"monitoring","impact":"unknown"}]}"#
+    #"{"status":{"indicator":"minor"},"incidents":[{"id":"a","name":"Issue","status":"unexpected","impact":"minor"}]}"#
 ])
 func openAIRejectsInvalidSummaries(_ json: String) async {
     let result = await OpenAIStatusProvider(transport: OpenAISummaryTransport(json: json)).check(at: Date())

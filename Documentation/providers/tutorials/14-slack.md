@@ -2,7 +2,7 @@
 
 ## 1. Read the current status
 
-Fetch `https://slack-status.com/api/v2.0.0/current` with the shared HTTP transport. Decode the top-level `status` and `active_incidents` array. The dashboard link still opens the public status page. [Slack Status API reference](https://docs.slack.dev/reference/slack-status-api/)
+Fetch `https://slack-status.com/api/v2.0.0/current` with the [shared JSON reader](../../../Sources/ServiceProviders/JSON/JSONResponseParser.swift). Decode the top-level `status` and `active_incidents` array. The dashboard link still opens the public status page. [Slack Status API reference](https://docs.slack.dev/reference/slack-status-api/)
 
 ## 2. Classify open events
 
@@ -10,7 +10,7 @@ An `ok` response with an empty array is operational. An `active` response requir
 
 | Event type | Monitor condition |
 | --- | --- |
-| `notice` | Operational. Omit the notice from the incident list. |
+| `notice` | Operational. Display the notice with a gray indicator. |
 | `maintenance` | Maintenance |
 | `incident` | Partial outage |
 | `outage` | Major outage |
@@ -29,4 +29,4 @@ xcodebuild test -quiet \
   -only-testing:StatusPageMonitorAppTests/SlackProviderTests
 ```
 
-The encryption rollout fixture reproduces an active notice. It should produce an operational observation with an empty incident list. Mixed-event tests verify that an accompanying incident or outage still surfaces. [Regression fixture](../../../Tests/ServiceProvidersTests/Fixtures/slack-active-notice.json)
+The encryption rollout fixture reproduces an active notice. It should produce an operational observation with a visible notice. Mixed-event tests verify that an accompanying incident or outage still surfaces. [Regression fixture](../../../Tests/ServiceProvidersTests/Fixtures/slack-active-notice.json)

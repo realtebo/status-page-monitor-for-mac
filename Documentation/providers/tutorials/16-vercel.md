@@ -1,5 +1,9 @@
 # Implementing the Vercel provider
 
+The app checks the [JSON summary](https://www.vercel-status.com/api/v2/summary.json) using the [shared Statuspage reader](../../../Sources/ServiceProviders/JSON/StatuspageSummary.swift). The [provider contract tests](../../../Tests/ServiceProvidersTests/ProviderContractTests.swift) cover incident priority, maintenance, and invalid responses.
+
+## Historical HTML implementation (test target only)
+
 This guide ports the Vercel checker from the VS Code extension. It gives an unresolved incident title priority over the page summary, then treats one exact summary phrase as healthy.
 
 ## 1. Inspect the source selectors
@@ -13,7 +17,7 @@ When a nonempty incident title exists, the checker reports an issue without cons
 
 ## 2. Give incidents precedence
 
-Implement [`VercelStatusProvider.swift`](../../../Sources/ServiceProviders/BuiltIn/VercelStatusProvider.swift). Select the first incident title and report it as an active issue before reading the status label. In fixtures, keep an `All Systems Operational` summary beside an unresolved incident to prove this precedence.
+Implement [`LegacyVercelStatusProvider.swift`](../../../Tests/ServiceProvidersTests/HTMLReferences/LegacyVercelStatusProvider.swift). Select the first incident title and report it as an active issue before reading the status label. In fixtures, keep an `All Systems Operational` summary beside an unresolved incident to prove this precedence.
 
 The provider models an incident title as a partial outage because the source checker marks every unresolved incident as not okay. Do not add incident fields that the page selector does not supply.
 

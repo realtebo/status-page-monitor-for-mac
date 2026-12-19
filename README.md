@@ -1,6 +1,6 @@
 # Status Page Monitor
 
-A native macOS menu bar app for monitoring third-party service status pages. The dashboard lets you enable any of the 16 built-in providers, set the check interval, and refresh a service individually. Checks run when the app starts and at the selected interval. The menu bar popover groups operational services and gives you quick access to checks and official status pages. Notifications are on the roadmap.
+A native macOS menu bar app for monitoring third-party service status pages. The dashboard lets you enable any of the 17 built-in providers, set the check interval, and refresh a service individually. Checks run when the app starts and at the selected interval. The menu bar popover groups operational services and gives you quick access to checks and official status pages. All built-in checks use public JSON endpoints. The service color follows the most severe active event, functional component, or overall status. Individual locations appear separately in the details. Failed checks and unclassified events are marked in gray and preserve the last confirmed state when no new severity can be established.
 
 ## Developer Setup
 
@@ -57,7 +57,7 @@ Release builds use ad hoc macOS signing.
 
 - `Sources/StatusPageMonitorApp/` — native SwiftUI application and menu bar interface
 - `Sources/ServiceProviders/` — shared provider contract, built-in catalog, URL policy, bounded HTTP transport, JSON/HTML parsers, and Swift providers for special cases
-- `Resources/ProviderManifests/` — reviewed built-in JSON provider definitions; currently includes Aircall
+- `Resources/ProviderManifests/` — reviewed built-in JSON provider definitions; currently includes Aircall and Meilisearch
 - `Tests/StatusPageMonitorAppTests/` — app-level tests
 - `Tests/ServiceProvidersTests/` — provider contract, catalog, manifest validation, parser, and fixture-based provider tests
 - `Documentation/providers/` — manifest schema, examples, authoring notes, and provider tutorials

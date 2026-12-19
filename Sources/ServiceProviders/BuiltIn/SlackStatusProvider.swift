@@ -1,84 +1,76 @@
 import Foundation
 
-struct SlackStatusProvider: StatusProvider {
-    private static let currentURL = URL(string: "https://slack-status.com/api/v2.0.0/current")!
+struct SlackStatusProvider: JSONStatusProvider {
+    let requestURL = URL(string: "https://slack-status.com/api/v2.0.0/current")!
 
-    private let transport: any HTTPTransport
+    let transport: any HTTPTransport
     var definition: ServiceDefinition { BuiltInServiceCatalog.definition(for: .slack)! }
 
     init(transport: any HTTPTransport = URLSessionHTTPTransport()) {
         self.transport = transport
     }
 
-    func check(at date: Date) async -> ProviderCheckResult {
-        do {
-            let response = try await transport.get(Self.currentURL)
-            let decoder = JSONDecoder()
-            decoder.keyDecodingStrategy = .convertFromSnakeCase
-            let current = try decoder.decode(SlackCurrentStatus.self, from: response.body)
-            return current.result(at: date)
-        } catch let failure as any ProviderFailure {
-            return .failed(failure.checkFailure(at: date))
-        } catch DecodingError.dataCorrupted(let context) {
-            return .failed(CheckFailure(reason: .invalidResponse(message: context.debugDescription), attemptedAt: date))
-        } catch {
-            return .failed(CheckFailure(reason: .invalidResponse(message: error.localizedDescription), attemptedAt: date))
-        }
+    func observation(from document: SlackCurrentStatus, at date: Date) throws -> ServiceObservation {
+        try document.observation(at: date)
     }
 }
 
-private struct SlackCurrentStatus: Decodable {
+struct SlackCurrentStatus: Decodable {
+    enum CodingKeys: String, CodingKey {
+        case status
+        case activeIncidents = "active_incidents"
+    }
+
     let status: String
     let activeIncidents: [Event]
 
-    func result(at date: Date) -> ProviderCheckResult {
+    func observation(at date: Date) throws -> ServiceObservation {
         let openEvents = activeIncidents.filter { $0.status == .active || $0.status == .scheduled }
         switch status {
         case "ok" where activeIncidents.isEmpty, "active" where !openEvents.isEmpty:
             break
         case "ok", "active":
-            return .failed(CheckFailure(reason: .invalidResponse(message: "Slack status and active_incidents disagree."), attemptedAt: date))
+            throw JSONProviderError(.invalidResponse(message: "Slack status and active_incidents disagree."))
         default:
-            return .failed(CheckFailure(reason: .unrecognizedStatus(field: "/status", value: status), attemptedAt: date))
+            throw JSONProviderError(.unrecognizedStatus(field: "/status", value: status))
         }
 
         var incidents: [ServiceIncident] = []
-        var condition = ServiceCondition.operational
-        for event in openEvents {
-            let kind = event.status == .scheduled ? .maintenance : event.type
-            switch kind {
+        for event in openEvents where event.status == .active {
+            let impact: IncidentImpact?
+            let reported: ServiceCondition?
+            switch event.type {
             case .notice:
-                continue
+                impact = IncidentImpact.none
+                reported = nil
             case .maintenance:
-                if condition == .operational { condition = .maintenance }
+                impact = .maintenance
+                reported = nil
             case .incident:
-                if condition != .majorOutage { condition = .partialOutage }
+                impact = nil
+                reported = .partialOutage
             case .outage:
-                condition = .majorOutage
+                impact = nil
+                reported = .majorOutage
             }
 
             let title = event.title.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !title.isEmpty else {
-                return .failed(CheckFailure(reason: .invalidResponse(message: "Slack event title is blank."), attemptedAt: date))
+                throw JSONProviderError(.invalidResponse(message: "Slack event title is blank."))
             }
             incidents.append(ServiceIncident(
                 id: event.id?.value,
                 title: title,
-                status: event.status == .scheduled ? .scheduled : nil,
-                impact: kind == .maintenance ? .maintenance : nil,
+                status: nil,
+                impact: impact,
                 summary: nil,
                 url: nil,
                 startedAt: nil,
-                updatedAt: nil
+                updatedAt: nil, reportedCondition: reported
             ))
         }
 
-        return .observed(ServiceObservation(
-            condition: condition,
-            activeIncidents: incidents,
-            observedAt: date,
-            providerReportsHealthy: condition == .operational || condition == .maintenance
-        ))
+        return ServiceObservation(condition: .operational, activeIncidents: incidents, observedAt: date)
     }
 
     struct Event: Decodable {

@@ -98,7 +98,22 @@ import Testing
         let display = ProviderCheckResult.observed(maintenance).displayStatus
         #expect(display == .maintenance)
         #expect(display.marker == "🔵")
-        #expect(display.color == .blue)
+    }
+
+    @Test func eventsAndServicesShareTheSameStatusDots() {
+        let cases: [(IncidentImpact?, ServiceDisplayStatus, String)] = [
+            (.critical, .issue, "🔴"), (.major, .issue, "🔴"), (.minor, .degraded, "🟠"),
+            (.maintenance, .maintenance, "🔵"), (IncidentImpact.none, .information, "⚪"),
+            (nil, .information, "⚪")
+        ]
+        for (impact, status, marker) in cases {
+            let incident = ServiceIncident(id: nil, title: "Test", status: .monitoring, impact: impact,
+                                           summary: nil, url: nil, startedAt: nil, updatedAt: nil)
+            #expect(incident.marker == marker)
+            #expect(status.marker == marker)
+        }
+        #expect(ServiceDisplayStatus.failed.marker == "⚪")
+        #expect(ServiceDisplayStatus.operational.marker == "🟢")
     }
 
     @Test func refreshAndMenuBarCountDegradationAndFailedChecksSeparately() {
@@ -116,7 +131,7 @@ import Testing
 }
 
 @Suite @MainActor struct StatusMenuSectionTests {
-    @Test func menuShowsIssuesThenFailuresThenMaintenanceThenOperational() throws {
+    @Test func menuGroupsFailuresApartFromDegradedServices() throws {
         let controller = StatusMenuController {}
         defer { controller.remove() }
         let menu = NSMenu()
@@ -130,14 +145,14 @@ import Testing
         ]
         controller.addServiceItems(services, to: menu)
         let items = menu.items
-        try #require(items.map(\.isSeparatorItem) == [false, true, false, false, true, false, false, true, false])
+        try #require(items.map(\.isSeparatorItem) == [false, true, false, true, false, false, true, false, true, false])
         #expect(items[0].title.hasPrefix("🔴 Slack"))
         #expect(items[2].title.hasPrefix("🟠 BigCommerce · "))
-        #expect(items[3].title.hasPrefix("🟠 Stripe · "))
-        #expect(items[5].title.hasPrefix("🔵 Aircall"))
-        #expect(items[6].title.hasPrefix("🔵 Monday"))
-        #expect(items[8].title.hasPrefix("🟢"))
-        #expect(items[8].submenu?.items.first?.title.contains("GitHub") == true)
+        #expect(items[7].title.hasPrefix("⚪ Stripe · "))
+        #expect(items[4].title.hasPrefix("🔵 Aircall"))
+        #expect(items[5].title.hasPrefix("🔵 Monday"))
+        #expect(items[9].title.hasPrefix("🟢"))
+        #expect(items[9].submenu?.items.first?.title.contains("GitHub") == true)
     }
 
     @Test func emptySectionsDoNotAddSeparators() {
@@ -162,6 +177,52 @@ import Testing
 }
 
 @Suite struct ConfirmedServiceHealthTests {
+    @Test func unconfirmedChecksPreserveTheLastValidResultAndTimerThroughRelaunch() {
+        let (defaults, suiteName) = makeConfirmedHealthDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        var health = ConfirmedServiceHealth(defaults: defaults)
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let unknown = ProviderCheckResult.observed(ServiceObservation(condition: .operational, activeIncidents: [
+            ServiceIncident(id: "u", title: "Unknown", status: .monitoring, impact: nil,
+                            summary: nil, url: nil, startedAt: nil, updatedAt: nil)
+        ], observedAt: start.addingTimeInterval(30)))
+        #expect(health.record(unknown, for: .stripe, source: .automatic) == nil)
+        #expect(health.isOperational(.stripe) == nil)
+        #expect(health.reading(for: .stripe, attempt: unknown).result?.displayStatus == .information)
+        for condition in [ServiceCondition.operational, .maintenance, .degradedPerformance, .majorOutage] {
+            let valid = confirmedObservedResult(condition, at: start)
+            _ = health.record(valid, for: .stripe, source: .manual)
+            for attempt in [confirmedUnreachableResult(at: start.addingTimeInterval(20)), unknown] {
+                #expect(health.record(attempt, for: .stripe, source: .automatic) == nil)
+                health = ConfirmedServiceHealth(defaults: defaults)
+                let reading = health.reading(for: .stripe, attempt: attempt)
+                #expect(reading.result == valid)
+                #expect(reading.unconfirmedAttempt == attempt)
+                #expect(health.period(for: .stripe, result: valid)?.startedAt == start)
+                #expect(health.reading(for: .github, attempt: nil).result == nil)
+                #expect(health.reading(for: .stripe, attempt: nil).result == valid)
+            }
+        }
+        let recovery = confirmedObservedResult(.operational, at: start.addingTimeInterval(60))
+        #expect(health.record(recovery, for: .stripe, source: .automatic) == .recovery)
+        #expect(health.reading(for: .stripe, attempt: recovery).unconfirmedAttempt == nil)
+    }
+
+
+    @Test func maintenanceIsSilentButAnOutageDuringMaintenanceIsReported() {
+        let (defaults, suiteName) = makeConfirmedHealthDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        var health = ConfirmedServiceHealth(defaults: defaults)
+        func record(_ condition: ServiceCondition) -> HealthTransition? {
+            health.record(confirmedObservedResult(condition), for: .stripe, source: .automatic)
+        }
+        #expect(record(.operational) == nil)
+        #expect(record(.maintenance) == nil)
+        #expect(record(.operational) == nil)
+        #expect(record(.maintenance) == nil)
+        #expect(record(.majorOutage) == .incident)
+    }
+
     @Test @MainActor func notificationIdentifiesIncidentAndRecoveryTime() {
         let incident = ServiceIncident(id: "a", title: "Queue delivery delayed", status: .identified,
                                       impact: .minor, summary: nil, url: nil, startedAt: nil, updatedAt: nil)
@@ -270,13 +331,13 @@ import Testing
         _ = health.record(first, for: .bigcommerce, source: .automatic)
         _ = health.record(failed, for: .bigcommerce, source: .automatic)
         #expect(health.period(for: .bigcommerce, result: failed) == nil)
-        #expect(first.displayStatus.detailSymbol != failed.displayStatus.detailSymbol)
+        #expect(first.displayStatus.marker != failed.displayStatus.marker)
         health = ConfirmedServiceHealth(defaults: defaults)
         _ = health.record(later, for: .bigcommerce, source: .manual)
         #expect(health.period(for: .bigcommerce, result: later) == ServiceHealthPeriod(state: .degraded, startedAt: start))
 
         let incidentDate = start.addingTimeInterval(120)
-        let incident = ServiceIncident(id: "a", title: "Slow responses", status: .monitoring, impact: nil,
+        let incident = ServiceIncident(id: "a", title: "Slow responses", status: .monitoring, impact: .major,
                                       summary: nil, url: nil, startedAt: nil, updatedAt: nil)
         let withIncident = ProviderCheckResult.observed(ServiceObservation(
             condition: .degradedPerformance, activeIncidents: [incident], observedAt: incidentDate))

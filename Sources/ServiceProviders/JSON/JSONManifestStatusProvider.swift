@@ -1,9 +1,9 @@
 import Foundation
 
-struct JSONManifestStatusProvider: StatusProvider {
+struct JSONManifestStatusProvider: JSONStatusProvider {
     private let manifest: ProviderManifest
     private let check: JSONProviderCheck
-    private let transport: any HTTPTransport
+    let transport: any HTTPTransport
 
     var definition: ServiceDefinition { manifest.service }
 
@@ -21,47 +21,70 @@ struct JSONManifestStatusProvider: StatusProvider {
         self.transport = transport
     }
 
-    func check(at date: Date) async -> ProviderCheckResult {
-        let response: HTTPResponse
-        do {
-            response = try await transport.get(check.requestURL)
-        } catch let failure as any ProviderFailure {
-            return .failed(failure.checkFailure(at: date))
-        } catch {
-            return .failed(
-                CheckFailure(
-                    reason: .network(message: error.localizedDescription),
-                    attemptedAt: date
-                )
-            )
-        }
+    var requestURL: URL { check.requestURL }
 
-        do {
-            let document = try JSONResponseParser.parse(response.body)
-            let condition = try mappedValue(
-                check.condition,
-                in: document,
-                field: "check.json.condition"
-            )
-            let incidents = try activeIncidents(from: check.incidents, in: document)
-
-            return .observed(
-                ServiceObservation(
-                    condition: condition,
-                    activeIncidents: incidents,
-                    observedAt: date
-                )
-            )
-        } catch let failure as any ProviderFailure {
-            return .failed(failure.checkFailure(at: date))
-        } catch {
-            return .failed(
-                CheckFailure(
-                    reason: .invalidResponse(message: error.localizedDescription),
-                    attemptedAt: date
-                )
-            )
+    func observation(from document: JSONValue, at date: Date) throws -> ServiceObservation {
+        let condition = try mappedValue(check.condition, in: document, field: "check.json.condition")
+        if definition.id == .meilisearch, case .object(let root) = document, let included = root["included"] {
+            return try meilisearchObservation(included, condition: condition, at: date)
         }
+        let incidents = try activeIncidents(from: check.incidents, in: document)
+        if requestURL.path == StatuspageSummary.path {
+            let summary = try StatuspageSummary(document: document, service: definition.id)
+            return try summary.observation(condition: condition, incidents: incidents, at: date)
+        }
+        return ServiceObservation(condition: condition, activeIncidents: incidents, observedAt: date)
+    }
+
+    // Meilisearch returns current resources and historical reports together.
+    private func meilisearchObservation(_ included: JSONValue, condition: ServiceCondition, at date: Date) throws -> ServiceObservation {
+        guard case .array(let records) = included else { throw JSONManifestEvaluationFailure.invalidField("/included") }
+        var events: [ServiceIncident] = []
+        var components: [AffectedServiceComponent] = []
+        var locations: [AffectedServiceComponent] = []
+        for (index, record) in records.enumerated() {
+            let path = "/included/\(index)"
+            guard case .object(let item) = record, let type = item["type"]?.stringValue else {
+                throw JSONManifestEvaluationFailure.invalidField(path)
+            }
+            guard type == "status_report" || type == "status_page_resource" else { continue }
+            guard case .object(let fields) = item["attributes"], let id = item["id"]?.stringValue else {
+                throw JSONManifestEvaluationFailure.invalidField(path)
+            }
+            if type == "status_page_resource" {
+                guard let name = fields["public_name"]?.stringValue, let state = fields["status"]?.stringValue,
+                      let level = check.condition.values[state] else {
+                    throw JSONManifestEvaluationFailure.invalidField(path)
+                }
+                if level == .operational { continue }
+                let resource = AffectedServiceComponent(id: id, name: name, condition: level)
+                if name.hasSuffix(" Cluster") { locations.append(resource) }
+                else { components.append(resource) }
+                continue
+            }
+            let state = fields["aggregate_state"]?.stringValue
+            if state == "resolved" || state == "scheduled" { continue }
+            guard let start = ServiceIncident.parseStart(fields["starts_at"]?.stringValue) else {
+                throw JSONManifestEvaluationFailure.invalidField("\(path)/attributes/starts_at")
+            }
+            if start > date { continue }
+            if let end = fields["ends_at"], end != .null {
+                guard let endDate = ServiceIncident.parseStart(end.stringValue) else {
+                    throw JSONManifestEvaluationFailure.invalidField("\(path)/attributes/ends_at")
+                }
+                if endDate <= date { continue }
+            }
+            guard let title = fields["title"]?.stringValue, !title.isEmpty else {
+                throw JSONManifestEvaluationFailure.invalidField("\(path)/attributes/title")
+            }
+            let work = fields["report_type"]?.stringValue == "maintenance"
+            let reported = state.flatMap { check.condition.values[$0] }
+            events.append(ServiceIncident(id: id, title: title, status: nil,
+                impact: work ? .maintenance : nil, summary: nil, url: nil, startedAt: start, updatedAt: nil,
+                reportedCondition: reported))
+        }
+        return ServiceObservation(condition: condition, activeIncidents: events, observedAt: date,
+                                  affectedComponents: components.isEmpty ? nil : components, regionalComponents: locations)
     }
 
     private func activeIncidents(
@@ -98,7 +121,7 @@ struct JSONManifestStatusProvider: StatusProvider {
             field: "check.json.incidents[\(index)].status"
         )
 
-        return status == "resolved" || status == "completed"
+        return ["resolved", "completed", "postmortem", "scheduled", "cancelled", "canceled"].contains(status)
     }
 
     private func activeIncident(
@@ -122,11 +145,7 @@ struct JSONManifestStatusProvider: StatusProvider {
             in: value,
             field: "\(prefix).status"
         )
-        let impact = try optionalMappedValue(
-            collection.impact,
-            in: value,
-            field: "\(prefix).impact"
-        )
+        let impact = collection.impact?.mappedValue(in: value)
         let summary = try optionalString(
             at: collection.summaryPointer,
             in: value,

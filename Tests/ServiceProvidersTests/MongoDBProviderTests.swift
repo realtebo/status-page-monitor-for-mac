@@ -17,7 +17,8 @@ import Testing
         Issue.record("The active MongoDB incident was not returned.")
         return
     }
-    #expect(observation.condition == .partialOutage)
+    #expect(activeResult.displayStatus == .information)
+    #expect(!observation.isConfirmed)
     #expect(incident.title == "Atlas connectivity delays")
     #expect(await resolved.check(at: date) == .observed(ServiceObservation(condition: .operational, activeIncidents: [], observedAt: date)))
 }
@@ -80,3 +81,38 @@ private struct MongoDBFixtureTransport: HTTPTransport {
 }
 
 private final class MongoDBTestBundleAnchor: NSObject {}
+
+@Test func mongodbKeepsInformationalNoticesOperational() async {
+    let endpoint = URL(string: "https://status.mongodb.com/api/v2/summary.json")!
+    let body = """
+    {"status":{"indicator":"none"},"incidents":[
+      {"name":"Patch","status":"identified","impact":"none","resolved_at":null,"started_at":"2026-12-17T09:33:13.000Z"}
+    ]}
+    """
+    let response = HTTPResponse(statusCode: 200, finalURL: endpoint, mimeType: "application/json", body: Data(body.utf8))
+    let result = await MongoDBStatusProvider(transport: MongoDBFixtureTransport(response: response)).check(at: Date())
+    #expect(result.displayStatus == .operational)
+    guard case .observed(let observation) = result else { Issue.record("Missing observation"); return }
+    #expect(observation.activeIncidents.first?.startedAt == Date(timeIntervalSince1970: 1797499993))
+}
+
+@Test func noticesCannotHideAnIssueOrUnknownImpact() {
+    func incident(_ impact: IncidentImpact?) -> ServiceIncident {
+        ServiceIncident(id: nil, title: "Update", status: .identified, impact: impact,
+                        summary: nil, url: nil, startedAt: nil, updatedAt: nil)
+    }
+    for ranked in [true, false] {
+        func status(_ condition: ServiceCondition, _ impact: IncidentImpact?) -> ServiceDisplayStatus {
+            let observation = ServiceObservation(condition: condition,
+                activeIncidents: [incident(IncidentImpact.none), incident(impact)],
+                observedAt: Date(), rankIncidentsByImpact: ranked)
+            return ProviderCheckResult.observed(observation).displayStatus
+        }
+        #expect(status(.operational, IncidentImpact.none) == .operational)
+        #expect(status(.operational, nil) == .information)
+        #expect(status(.operational, .major) == .issue)
+        #expect(status(.degradedPerformance, IncidentImpact.none) == .degraded)
+        #expect(status(.majorOutage, IncidentImpact.none) == .issue)
+        #expect(status(.maintenance, IncidentImpact.none) == .maintenance)
+    }
+}

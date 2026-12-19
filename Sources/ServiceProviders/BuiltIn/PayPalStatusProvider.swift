@@ -1,43 +1,19 @@
 import Foundation
 
-struct PayPalStatusProvider: StatusProvider {
-    private static let eventsURL = URL(string: "https://paypal-status.com/api/v1/events?s=true")!
-    private static let operationalMessage = "All Production Systems Operational"
-
-    private let transport: any HTTPTransport
-
+struct PayPalStatusProvider: JSONStatusProvider {
+    let requestURL = URL(string: "https://paypal-status.com/api/v1/events?s=true")!
+    let transport: any HTTPTransport
     var definition: ServiceDefinition { BuiltInServiceCatalog.definition(for: .paypal)! }
 
     init(transport: any HTTPTransport = URLSessionHTTPTransport()) {
         self.transport = transport
     }
 
-    func check(at date: Date) async -> ProviderCheckResult {
-        do {
-            let response = try await transport.get(Self.eventsURL)
-            let document = try JSONResponseParser.parse(response.body)
-            guard case .object(let root) = document else { throw PayPalProviderFailure.invalidRoot }
-            let events = try eventArray(in: root)
-            let activeEvents = try activeProductionEvents(in: events, at: date)
-
-            guard !activeEvents.isEmpty else {
-                return .observed(
-                    ServiceObservation(condition: .operational, activeIncidents: [], observedAt: date)
-                )
-            }
-
-            return .observed(
-                ServiceObservation(
-                    condition: .partialOutage,
-                    activeIncidents: activeEvents,
-                    observedAt: date
-                )
-            )
-        } catch let failure as any ProviderFailure {
-            return .failed(failure.checkFailure(at: date))
-        } catch {
-            return .failed(CheckFailure(reason: .invalidResponse(message: error.localizedDescription), attemptedAt: date))
-        }
+    func observation(from document: JSONValue, at date: Date) throws -> ServiceObservation {
+        guard case .object(let root) = document else { throw PayPalProviderFailure.invalidRoot }
+        let events = try eventArray(in: root)
+        let active = try activeProductionEvents(in: events, at: date)
+        return ServiceObservation(condition: .operational, activeIncidents: active, observedAt: date)
     }
 
     private func eventArray(in root: [String: JSONValue]) throws -> [JSONValue] {
@@ -66,15 +42,22 @@ struct PayPalStatusProvider: StatusProvider {
             guard hasStarted && hasNotEnded else { return nil }
 
             let summary = try requiredString("summary", in: event, path: "\(path)/summary")
+            let condition: ServiceCondition?
+            switch event["severity"]?.stringValue {
+            case "Degraded Performance": condition = .degradedPerformance
+            case "Partial Outage": condition = .partialOutage
+            case "Major Outage": condition = .majorOutage
+            default: condition = nil
+            }
             return ServiceIncident(
                 id: nil,
                 title: summary,
                 status: nil,
-                impact: nil,
+                impact: event["type"]?.stringValue == "Maintenance" ? .maintenance : nil,
                 summary: summary,
                 url: nil,
                 startedAt: startDate,
-                updatedAt: nil
+                updatedAt: nil, reportedCondition: condition
             )
         }
     }

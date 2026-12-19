@@ -1,5 +1,9 @@
 # Implementing the ngrok provider
 
+The app checks the [JSON summary](https://status.ngrok.com/api/v2/summary.json) using the [shared Statuspage reader](../../../Sources/ServiceProviders/JSON/StatuspageSummary.swift). The [provider contract tests](../../../Tests/ServiceProvidersTests/ProviderContractTests.swift) cover incident priority, maintenance, and invalid responses.
+
+## Historical HTML implementation (test target only)
+
 This tutorial ports the VS Code check that treats one exact status label as healthy. Keep the comparison strict so a changed status page cannot be mistaken for recovery.
 
 ## 1. Find the source rule
@@ -8,7 +12,7 @@ The extension requests `https://status.ngrok.com/`, selects `.page-status h2.sta
 
 ## 2. Read the selected text
 
-Implement [`NgrokStatusProvider.swift`](../../../Sources/ServiceProviders/BuiltIn/NgrokStatusProvider.swift). Use the shared bounded HTTP transport and HTML parser, and require exactly one matching status element. The provider maps the exact operational phrase to `operational`; known `Partial System Outage`, `Major System Outage`, `Degraded Performance`, and `Scheduled Maintenance` labels map to their corresponding conditions. Unknown nonempty text is an unrecognized-status check failure. An absent selector or blank text is a missing-field check failure, not an outage or a healthy response.
+Implement [`LegacyNgrokStatusProvider.swift`](../../../Tests/ServiceProvidersTests/HTMLReferences/LegacyNgrokStatusProvider.swift). Use the shared bounded HTTP transport and HTML parser, and require exactly one matching status element. The provider maps the exact operational phrase to `operational`; known `Partial System Outage`, `Major System Outage`, `Degraded Performance`, and `Scheduled Maintenance` labels map to their corresponding conditions. Unknown nonempty text is an unrecognized-status check failure. An absent selector or blank text is a missing-field check failure, not an outage or a healthy response.
 
 ## 3. Add fixtures and focused tests
 

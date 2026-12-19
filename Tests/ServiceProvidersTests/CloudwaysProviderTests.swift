@@ -4,13 +4,13 @@ import Testing
 
 @Test func cloudwaysMapsOperationalState() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let provider = CloudwaysStatusProvider(transport: CloudwaysFixtureTransport(response: fixture("cloudways-operational")))
+    let provider = LegacyCloudwaysStatusProvider(transport: CloudwaysFixtureTransport(response: fixture("cloudways-operational")))
     #expect(await provider.check(at: date) == .observed(ServiceObservation(condition: .operational, activeIncidents: [], observedAt: date)))
 }
 
 @Test func cloudwaysMapsActiveIncident() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let provider = CloudwaysStatusProvider(transport: CloudwaysFixtureTransport(response: fixture("cloudways-active-incident")))
+    let provider = LegacyCloudwaysStatusProvider(transport: CloudwaysFixtureTransport(response: fixture("cloudways-active-incident")))
     let result = await provider.check(at: date)
     guard case .observed(let observation) = result, let incident = observation.activeIncidents.first else {
         Issue.record("The Cloudways incident was not returned.")
@@ -22,14 +22,14 @@ import Testing
 
 @Test func cloudwaysMapsMaintenance() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let provider = CloudwaysStatusProvider(transport: CloudwaysFixtureTransport(response: fixture("cloudways-maintenance")))
+    let provider = LegacyCloudwaysStatusProvider(transport: CloudwaysFixtureTransport(response: fixture("cloudways-maintenance")))
     #expect(await provider.check(at: date) == .observed(ServiceObservation(condition: .maintenance, activeIncidents: [], observedAt: date)))
 }
 
 @Test func cloudwaysUnknownOrMissingIndicatorFailsTheCheck() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let unknown = CloudwaysStatusProvider(transport: CloudwaysFixtureTransport(response: fixture("cloudways-unknown-status")))
-    let missing = CloudwaysStatusProvider(transport: CloudwaysFixtureTransport(response: fixture("cloudways-missing-status")))
+    let unknown = LegacyCloudwaysStatusProvider(transport: CloudwaysFixtureTransport(response: fixture("cloudways-unknown-status")))
+    let missing = LegacyCloudwaysStatusProvider(transport: CloudwaysFixtureTransport(response: fixture("cloudways-missing-status")))
     #expect(await unknown.check(at: date) == .failed(CheckFailure(reason: .unrecognizedStatus(field: "body.status-class", value: "investigating"), attemptedAt: date)))
     #expect(await missing.check(at: date) == .failed(CheckFailure(reason: .missingField(name: "body.status-class"), attemptedAt: date)))
 }
@@ -50,3 +50,23 @@ private struct CloudwaysFixtureTransport: HTTPTransport {
 }
 
 private final class CloudwaysTestBundleAnchor: NSObject {}
+
+@Test func operationalNoticeKeepsTitleAndOpeningTime() async throws {
+    let html = """
+    <body class="status-none"><div class="unresolved-incidents">
+    <div class="unresolved-incident impact-none">
+    <div class="incident-title"><a class="actual-title">PHP security release</a></div>
+    <div class="update"><span data-datetime-unix="1797604538000"></span></div>
+    <div class="update"><span data-datetime-unix="1797499993000"></span></div>
+    </div></div></body>
+    """
+    let response = HTTPResponse(statusCode: 200, finalURL: URL(string: "https://status.cloudways.com/")!,
+                                mimeType: "text/html", body: Data(html.utf8))
+    let result = await LegacyCloudwaysStatusProvider(transport: CloudwaysFixtureTransport(response: response)).check(at: Date())
+    #expect(result.displayStatus == .operational)
+    guard case .observed(let observation) = result else { Issue.record("Missing observation"); return }
+    let notice = try #require(observation.activeIncidents.first)
+    #expect(notice.title == "PHP security release")
+    #expect(notice.impact == IncidentImpact.none)
+    #expect(notice.startedAt == Date(timeIntervalSince1970: 1797499993))
+}

@@ -4,7 +4,7 @@ import Testing
 
 @Test func registerMapsOperationalStatusClass() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let provider = RegisterStatusProvider(transport: RegisterFixtureTransport(response: fixture("register-operational")))
+    let provider = LegacyRegisterStatusProvider(transport: RegisterFixtureTransport(response: fixture("register-operational")))
     let expected = ServiceObservation(
         condition: .operational,
         activeIncidents: [],
@@ -16,7 +16,7 @@ import Testing
 
 @Test func registerUsesStatusTextWhenBodyIndicatorIsAbsent() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let provider = RegisterStatusProvider(transport: RegisterFixtureTransport(response: fixture("register-text-fallback")))
+    let provider = LegacyRegisterStatusProvider(transport: RegisterFixtureTransport(response: fixture("register-text-fallback")))
     let expected = ServiceObservation(
         condition: .operational,
         activeIncidents: [],
@@ -28,8 +28,8 @@ import Testing
 
 @Test func registerMapsScheduledMaintenanceAndKeepsItsIncident() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let classProvider = RegisterStatusProvider(transport: RegisterFixtureTransport(response: fixture("register-class-maintenance")))
-    let incidentProvider = RegisterStatusProvider(transport: RegisterFixtureTransport(response: fixture("register-maintenance-incident")))
+    let classProvider = LegacyRegisterStatusProvider(transport: RegisterFixtureTransport(response: fixture("register-class-maintenance")))
+    let incidentProvider = LegacyRegisterStatusProvider(transport: RegisterFixtureTransport(response: fixture("register-maintenance-incident")))
     let expected = ServiceObservation(
         condition: .maintenance,
         activeIncidents: [],
@@ -48,24 +48,25 @@ import Testing
     #expect(incident.impact == .maintenance)
 }
 
-@Test func registerPrefersNonMaintenanceIncidentOverMaintenance() async {
+@Test func legacyRegisterRetainsTheUnclassifiedEventAlongsideMaintenance() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let provider = RegisterStatusProvider(transport: RegisterFixtureTransport(response: fixture("register-active-incident")))
+    let provider = LegacyRegisterStatusProvider(transport: RegisterFixtureTransport(response: fixture("register-active-incident")))
     let result = await provider.check(at: date)
-    guard case .observed(let observation) = result, let incident = observation.activeIncidents.first else {
+    guard case .observed(let observation) = result, let incident = observation.activeIncidents.first(where: { $0.impact != .maintenance }) else {
         Issue.record("The Register.it service incident was not returned.")
         return
     }
-    #expect(observation.condition == .partialOutage)
+    #expect(observation.condition == .maintenance)
+    #expect(incident.marker == "⚪")
     #expect(incident.title == "Email delivery is delayed")
-    #expect(observation.activeIncidents.count == 1)
+    #expect(observation.activeIncidents.count == 2)
 }
 
 @Test func registerFailsForUnknownIndicatorTextAndMissingStatus() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let unknownIndicator = RegisterStatusProvider(transport: RegisterFixtureTransport(response: fixture("register-unknown-indicator")))
-    let unknownText = RegisterStatusProvider(transport: RegisterFixtureTransport(response: fixture("register-unknown-text")))
-    let missing = RegisterStatusProvider(transport: RegisterFixtureTransport(response: fixture("register-missing-status")))
+    let unknownIndicator = LegacyRegisterStatusProvider(transport: RegisterFixtureTransport(response: fixture("register-unknown-indicator")))
+    let unknownText = LegacyRegisterStatusProvider(transport: RegisterFixtureTransport(response: fixture("register-unknown-text")))
+    let missing = LegacyRegisterStatusProvider(transport: RegisterFixtureTransport(response: fixture("register-missing-status")))
     #expect(await unknownIndicator.check(at: date) == .failed(CheckFailure(reason: .unrecognizedStatus(field: "body.status-*", value: "warming-up"), attemptedAt: date)))
     #expect(await unknownText.check(at: date) == .failed(CheckFailure(reason: .unrecognizedStatus(field: ".page-status .status", value: "Systems are being checked"), attemptedAt: date)))
     #expect(await missing.check(at: date) == .failed(CheckFailure(reason: .missingField(name: "body.status-* or .page-status .status"), attemptedAt: date)))

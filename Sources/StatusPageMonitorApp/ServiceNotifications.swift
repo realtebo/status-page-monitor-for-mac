@@ -163,6 +163,7 @@ final class ServiceNotifications: NSObject, ObservableObject, UNUserNotification
             }
             content.title = String(localized: "Service issue detected", locale: locale)
             let incidentTitles = observation.activeIncidents
+                .filter(\.isServiceIssue)
                 .map { $0.title.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
                 .joined(separator: " · ")

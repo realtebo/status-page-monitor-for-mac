@@ -1,7 +1,8 @@
 import Foundation
+@testable import StatusPageMonitor
 import SwiftSoup
 
-struct CloudwaysStatusProvider: StatusProvider {
+struct LegacyCloudwaysStatusProvider: StatusProvider {
     private static let pageURL = URL(string: "https://status.cloudways.com/")!
     private static let incidentSelector = ".unresolved-incidents .unresolved-incident .incident-title .actual-title"
     private static let conditions: [String: ServiceCondition] = [
@@ -23,6 +24,9 @@ struct CloudwaysStatusProvider: StatusProvider {
         do {
             let response = try await transport.get(Self.pageURL)
             let document = try HTMLStatusPageParser.parse(response.body, baseURL: response.finalURL)
+            if let updates = try HTMLStatusPageParser.statuspageUpdates(in: document, at: date) {
+                return .observed(updates)
+            }
             let condition = try overallCondition(in: document)
             let incidents = try activeIncidents(in: document)
             return .observed(ServiceObservation(condition: condition, activeIncidents: incidents, observedAt: date))

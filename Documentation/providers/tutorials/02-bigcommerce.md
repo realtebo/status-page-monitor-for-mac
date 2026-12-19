@@ -1,6 +1,6 @@
 # Implementing the BigCommerce provider
 
-BigCommerce publishes the page indicator, component states and open incidents in one [public JSON summary](https://status.bigcommerce.com/api/v2/summary.json). The [Swift provider](../../../Sources/ServiceProviders/BuiltIn/BigCommerceStatusProvider.swift) fetches this document once per check.
+BigCommerce publishes the page indicator, component states and open incidents in one [public JSON summary](https://status.bigcommerce.com/api/v2/summary.json). The [Swift provider](../../../Sources/ServiceProviders/BuiltIn/BigCommerceStatusProvider.swift) uses the [Statuspage summary reader](../../../Sources/ServiceProviders/JSON/StatuspageSummary.swift). BigCommerce requires the components array and string incident IDs.
 
 ## Read the service condition
 

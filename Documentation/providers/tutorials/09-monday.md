@@ -1,5 +1,9 @@
 # Implementing the Monday provider
 
+The app checks the [JSON summary](https://status.monday.com/api/v2/summary.json) using the [shared Statuspage reader](../../../Sources/ServiceProviders/JSON/StatuspageSummary.swift). The [provider contract tests](../../../Tests/ServiceProvidersTests/ProviderContractTests.swift) cover incident priority, maintenance, and invalid responses.
+
+## Historical HTML implementation (test target only)
+
 This guide ports the Monday checker from the VS Code extension. It reads one status label and gives unresolved incident titles priority over the summary label.
 
 ## 1. Identify the HTML fields
@@ -13,7 +17,7 @@ Only the exact `All Systems Operational` label is healthy in the source checker.
 
 ## 2. Map known labels
 
-Implement [`MondayStatusProvider.swift`](../../../Sources/ServiceProviders/BuiltIn/MondayStatusProvider.swift) and map recognized text values explicitly:
+Implement [`LegacyMondayStatusProvider.swift`](../../../Tests/ServiceProvidersTests/HTMLReferences/LegacyMondayStatusProvider.swift) and map recognized text values explicitly:
 
 | Status label | App condition |
 | --- | --- |

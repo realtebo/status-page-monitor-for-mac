@@ -1,30 +1,20 @@
 # Implementing the OpenAI provider
 
-This tutorial ports the VS Code checker that reads a single banner on OpenAI’s status page. The source checker selects the first matching element, compares its trimmed text with an exact healthy phrase, and exposes other text to the caller.
+## 1. Read the JSON summary
 
-## 1. Locate the source field
+[`OpenAIStatusProvider.swift`](../../../Sources/ServiceProviders/BuiltIn/OpenAIStatusProvider.swift) uses the [Statuspage summary reader](../../../Sources/ServiceProviders/JSON/StatuspageSummary.swift) for [OpenAI’s JSON endpoint](https://status.openai.com/api/v2/summary.json).
 
-The source requests `https://status.openai.com/` and uses this selector:
+## 2. Validate the response
 
-```css
-[data-testid="heads-up"] > div > div:first-child
-```
+Require a recognized `status.indicator`. OpenAI can omit `incidents` when reporting the overall condition. If present, this field must contain an array. A null value fails the check. Require a string ID, name and phase for each incident.
 
-The exact healthy text is `We’re fully operational`. The first matching node matters because the source uses `.first()`.
+## 3. Classify active events
 
-## 2. Parse with the shared HTML tools
+Use the most severe condition among the summary, active incidents, maintenance and functional components. Keep incident titles, phases and first update bodies. A `none` notice can coexist with a degraded service.
 
-Implement [`OpenAIStatusProvider.swift`](../../../Sources/ServiceProviders/BuiltIn/OpenAIStatusProvider.swift). Fetch through `HTTPTransport`, parse with `HTMLStatusPageParser`, and take the first matching element. Do not select another banner when this one is absent, or infer health from an empty response.
+## 4. Check fixtures
 
-Map the exact healthy phrase to `operational`. The known banner `We’re currently experiencing issues` is mapped to `partialOutage` and shown as an active issue. If the selector is missing or empty, return a `missingField` failure. If a nonempty banner changes to unrecognized text, return an `unrecognizedStatus` failure so it is shown as a check problem, not as a provider outage or a healthy result.
-
-## 3. Add fixtures and tests
-
-Create HTML fixtures for the exact healthy banner, the known issue banner, two matching banners (to prove first-match behavior), missing markup, blank text, and an unknown label. `OpenAIProviderTests.swift` supplies each fixture through a fake transport, so the tests never depend on the live page.
-
-## 4. Wire monitoring
-
-Persist `monitor.openai.enabled`, call the provider at launch and on the configured interval, and include the service in the dashboard and menu bar popover. Its manual refresh belongs on its dashboard row. Keep status parsing in this provider; do not add JavaScript or remote code execution.
+[OpenAIProviderTests.swift](../../../Tests/ServiceProvidersTests/OpenAIProviderTests.swift) exercises missing and null incident lists, monitoring, resolved incidents and notices with a fake transport.
 
 ## 5. Verify
 
@@ -39,4 +29,4 @@ xcodebuild test -quiet \
   -only-testing:StatusPageMonitorAppTests/OpenAIProviderTests
 ```
 
-The suite checks exact healthy matching, the mapped issue banner, first-match behavior, and missing, empty, or changed text.
+The [contract tests](../../../Tests/ServiceProvidersTests/ProviderContractTests.swift) also verify cross-provider behavior.

@@ -1,5 +1,9 @@
 # Implementing the Register.it provider
 
+The app checks the [JSON summary](https://status.register.it/api/v2/summary.json) using the [shared Statuspage reader](../../../Sources/ServiceProviders/JSON/StatuspageSummary.swift). The [provider contract tests](../../../Tests/ServiceProvidersTests/ProviderContractTests.swift) cover incident priority, maintenance, and invalid responses.
+
+## Historical HTML implementation (test target only)
+
 This tutorial ports the Register.it checker from the VS Code extension. Register.it exposes two overall-status signals (a `status-*` body class and visible status text) plus unresolved incident elements. Incident priority changes the result, so read these signals in a deliberate order.
 
 ## 1. Find the source fields
@@ -16,7 +20,7 @@ The checker uses the body indicator when present. Only when that class is absent
 
 ## 2. Map only documented indicators
 
-Implement [`RegisterStatusProvider.swift`](../../../Sources/ServiceProviders/BuiltIn/RegisterStatusProvider.swift). The extension declares this mapping:
+Implement [`LegacyRegisterStatusProvider.swift`](../../../Tests/ServiceProvidersTests/HTMLReferences/LegacyRegisterStatusProvider.swift). The extension declares this mapping:
 
 | `body.status-*` suffix | Display label | App condition |
 | --- | --- | --- |

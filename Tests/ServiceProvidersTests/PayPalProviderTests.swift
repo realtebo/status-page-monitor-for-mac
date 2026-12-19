@@ -16,7 +16,8 @@ import Testing
         Issue.record("The active PayPal production event was not returned.")
         return
     }
-    #expect(observation.condition == .partialOutage)
+    #expect(!observation.isConfirmed)
+    #expect(observation.activeIncidents.first?.marker == "⚪")
     #expect(observation.activeIncidents.count == 1)
     #expect(event.title == "Production payments are delayed")
     #expect(event.summary == "Production payments are delayed")
@@ -37,7 +38,8 @@ import Testing
         Issue.record("The PayPal boundary event should be an observation.")
         return
     }
-    #expect(observation.condition == .partialOutage)
+    #expect(!observation.isConfirmed)
+    #expect(observation.activeIncidents.first?.marker == "⚪")
     #expect(observation.activeIncidents.count == 1)
 }
 

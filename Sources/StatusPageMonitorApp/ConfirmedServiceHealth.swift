@@ -14,10 +14,31 @@ struct ServiceHealthPeriod: Equatable {
     let startedAt: Date
 }
 
+/// The latest attempt stays separate from the last usable observation.
+struct ServiceReading {
+    let result: ProviderCheckResult?
+    let unconfirmedAttempt: ProviderCheckResult?
+
+    init(attempt: ProviderCheckResult?, lastConfirmed: ServiceObservation?) {
+        if case .observed(let current) = attempt, current.isConfirmed {
+            result = attempt
+            unconfirmedAttempt = nil
+        } else if let lastConfirmed {
+            result = .observed(lastConfirmed)
+            unconfirmedAttempt = attempt
+        } else {
+            result = attempt
+            unconfirmedAttempt = nil
+        }
+    }
+}
+
 /// A failed check cannot start or end a confirmed health period.
 struct ConfirmedServiceHealth {
     private static let periodsKey = "monitor.confirmedHealthPeriods"
     private let defaults: UserDefaults
+    private static let observationKey = "monitor.confirmedObservation.v1."
+    private var observations: [ServiceID: ServiceObservation] = [:]
     private let legacyHealth: [String: Bool]
     // The menu uses the last KO as the recovery boundary. Store actual OK checks separately.
     private var up: [String: Date]
@@ -30,6 +51,15 @@ struct ConfirmedServiceHealth {
 
     init(defaults: UserDefaults) {
         self.defaults = defaults
+        for service in BuiltInServiceCatalog.definitions {
+            guard let data = defaults.data(forKey: Self.observationKey + service.id.rawValue) else { continue }
+            do {
+                let observation = try JSONDecoder().decode(ServiceObservation.self, from: data)
+                if observation.isConfirmed { observations[service.id] = observation }
+            } catch {
+                NSLog("Unreadable observation for %@", service.id.rawValue)
+            }
+        }
         legacyHealth = defaults.dictionary(forKey: "monitor.confirmedServiceHealth") as? [String: Bool] ?? [:]
         let legacyOK = defaults.dictionary(forKey: "monitor.lastOperationalAt") as? [String: Double] ?? [:]
         lastOK = legacyOK.mapValues(Date.init(timeIntervalSince1970:))
@@ -60,6 +90,10 @@ struct ConfirmedServiceHealth {
         }
     }
 
+    func reading(for id: ServiceID, attempt: ProviderCheckResult?) -> ServiceReading {
+        ServiceReading(attempt: attempt, lastConfirmed: observations[id])
+    }
+
     func isOperational(_ id: ServiceID) -> Bool? {
         if up[id.rawValue] != nil { return true }
         if firstKO[id.rawValue] != nil { return false }
@@ -67,7 +101,7 @@ struct ConfirmedServiceHealth {
     }
 
     func period(for id: ServiceID, result: ProviderCheckResult) -> ServiceHealthPeriod? {
-        guard case .observed(let observation) = result else { return nil }
+        guard case .observed(let observation) = result, observation.isConfirmed else { return nil }
         if observation.condition == .maintenance {
             guard let start = maintenanceStart[id.rawValue] else { return nil }
             return ServiceHealthPeriod(state: .maintenance, startedAt: start)
@@ -83,8 +117,14 @@ struct ConfirmedServiceHealth {
     }
 
     mutating func record(_ result: ProviderCheckResult, for id: ServiceID, source: CheckSource) -> HealthTransition? {
-        guard case .observed(let observation) = result else { return nil }
+        guard case .observed(let observation) = result, observation.isConfirmed else { return nil }
         let key = id.rawValue
+        observations[id] = observation
+        do {
+            defaults.set(try JSONEncoder().encode(observation), forKey: Self.observationKey + key)
+        } catch {
+            NSLog("Could not save confirmed observation for %@", key)
+        }
         let operational = observation.isOperational
         let previous = isOperational(id)
         let endedMaintenance = Self.updatePeriod(&maintenanceStart, for: key, active: observation.condition == .maintenance,

@@ -1,7 +1,8 @@
 import Foundation
+@testable import StatusPageMonitor
 import SwiftSoup
 
-struct VercelStatusProvider: StatusProvider {
+struct LegacyVercelStatusProvider: StatusProvider {
     private static let statusPageURL = URL(string: "https://www.vercel-status.com/")!
     private static let statusSelector = ".page-status h2.status"
     private static let incidentTitleSelector = ".unresolved-incidents .unresolved-incident .incident-title .actual-title"
@@ -24,6 +25,9 @@ struct VercelStatusProvider: StatusProvider {
         do {
             let response = try await transport.get(Self.statusPageURL)
             let document = try HTMLStatusPageParser.parse(response.body, baseURL: response.finalURL)
+            if let updates = try HTMLStatusPageParser.statuspageUpdates(in: document, at: date) {
+                return .observed(updates)
+            }
             let incidentElements = try HTMLStatusPageParser.matchingElements(Self.incidentTitleSelector, in: document)
             if let incidentTitle = try firstNonemptyText(in: incidentElements, selector: Self.incidentTitleSelector) {
                 let incident = ServiceIncident(

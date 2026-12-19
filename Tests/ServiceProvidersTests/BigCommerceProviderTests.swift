@@ -33,7 +33,7 @@ import Testing
         }
     }
 
-    @Test func keepsAnOpenIncidentRedEvenWithAMinorIndicator() async throws {
+    @Test func showsAMinorIncidentInOrange() async throws {
         let result = try await checkFixture("bigcommerce-active-incident")
         guard case .observed(let observation) = result else {
             Issue.record("Expected an open incident, got \(result)")
@@ -44,7 +44,7 @@ import Testing
         #expect(incident.status == .investigating)
         #expect(incident.impact == .minor)
         #expect(incident.summary == "Some requests are slow.")
-        #expect(result.displayStatus == .issue)
+        #expect(result.displayStatus == .degraded)
     }
 
     @Test func unknownAndMissingIndicatorsFailTheCheck() async throws {

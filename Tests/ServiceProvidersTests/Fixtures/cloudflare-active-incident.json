@@ -1,4 +1,5 @@
 {
+  "status": {"indicator": "major"},
   "incidents": [
     {
       "id": "inc-1",
@@ -47,7 +48,7 @@
   ],
   "components": [
     {
-      "name": "Workers",
+      "id": "workers", "name": "Workers",
       "status": "degraded_performance"
     }
   ]

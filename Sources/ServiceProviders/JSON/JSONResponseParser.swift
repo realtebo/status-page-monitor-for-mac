@@ -78,6 +78,10 @@ enum JSONResponseParserError: Error, Equatable, LocalizedError, ProviderFailure,
 
 enum JSONResponseParser {
     static func parse(_ data: Data) throws -> JSONValue {
+        try parse(data, as: JSONValue.self)
+    }
+
+    static func parse<Document: Decodable>(_ data: Data, as type: Document.Type) throws -> Document {
         guard data.count <= HTTPResponseLimits.maximumBodyBytes else {
             throw JSONResponseParserError.responseTooLarge(
                 maximumBytes: HTTPResponseLimits.maximumBodyBytes
@@ -85,8 +89,8 @@ enum JSONResponseParser {
         }
 
         do {
-            return try JSONDecoder().decode(JSONValue.self, from: data)
-        } catch {
+            return try JSONDecoder().decode(type, from: data)
+        } catch where type == JSONValue.self {
             throw JSONResponseParserError.malformedJSON
         }
     }
@@ -142,4 +146,41 @@ private struct DynamicJSONCodingKey: CodingKey {
         stringValue = String(intValue)
         self.intValue = intValue
     }
+}
+
+/// Every JSON check has one request, a bounded decode and one observation.
+protocol JSONStatusProvider: StatusProvider {
+    associatedtype Document: Decodable
+    var transport: any HTTPTransport { get }
+    var requestURL: URL { get }
+    func observation(from document: Document, at date: Date) throws -> ServiceObservation
+}
+
+extension JSONStatusProvider {
+    func check(at date: Date) async -> ProviderCheckResult {
+        let response: HTTPResponse
+        do {
+            response = try await transport.get(requestURL)
+        } catch let failure as any ProviderFailure {
+            return .failed(failure.checkFailure(at: date))
+        } catch {
+            return .failed(CheckFailure(reason: .network(message: error.localizedDescription), attemptedAt: date))
+        }
+
+        do {
+            let document = try JSONResponseParser.parse(response.body, as: Document.self)
+            return .observed(try observation(from: document, at: date))
+        } catch let failure as any ProviderFailure {
+            return .failed(failure.checkFailure(at: date))
+        } catch DecodingError.dataCorrupted(let context) {
+            return .failed(CheckFailure(reason: .invalidResponse(message: context.debugDescription), attemptedAt: date))
+        } catch {
+            return .failed(CheckFailure(reason: .invalidResponse(message: error.localizedDescription), attemptedAt: date))
+        }
+    }
+}
+
+struct JSONProviderError: ProviderFailure {
+    let checkFailureReason: CheckFailureReason
+    init(_ reason: CheckFailureReason) { checkFailureReason = reason }
 }

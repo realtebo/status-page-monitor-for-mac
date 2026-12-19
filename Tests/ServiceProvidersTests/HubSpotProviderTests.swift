@@ -4,13 +4,13 @@ import Testing
 
 @Test func hubspotMapsOperationalStatusClass() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let provider = HubSpotStatusProvider(transport: HubSpotFixtureTransport(response: fixture("hubspot-operational")))
+    let provider = LegacyHubSpotStatusProvider(transport: HubSpotFixtureTransport(response: fixture("hubspot-operational")))
     #expect(await provider.check(at: date) == .observed(ServiceObservation(condition: .operational, activeIncidents: [], observedAt: date)))
 }
 
 @Test func hubspotPrioritizesAnOpenIncident() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let provider = HubSpotStatusProvider(transport: HubSpotFixtureTransport(response: fixture("hubspot-active-incident")))
+    let provider = LegacyHubSpotStatusProvider(transport: HubSpotFixtureTransport(response: fixture("hubspot-active-incident")))
     let result = await provider.check(at: date)
     guard case .observed(let observation) = result, let incident = observation.activeIncidents.first else {
         Issue.record("The HubSpot incident was not returned.")
@@ -22,14 +22,14 @@ import Testing
 
 @Test func hubspotUsesKnownStatusTextWhenTheBodyClassIsMissing() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let provider = HubSpotStatusProvider(transport: HubSpotFixtureTransport(response: fixture("hubspot-text-fallback")))
+    let provider = LegacyHubSpotStatusProvider(transport: HubSpotFixtureTransport(response: fixture("hubspot-text-fallback")))
     #expect(await provider.check(at: date) == .observed(ServiceObservation(condition: .operational, activeIncidents: [], observedAt: date)))
 }
 
 @Test func hubspotRejectsUnknownStatusTextOrIndicator() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let unknownText = HubSpotStatusProvider(transport: HubSpotFixtureTransport(response: fixture("hubspot-unknown-status")))
-    let unknownIndicator = HubSpotStatusProvider(transport: HubSpotFixtureTransport(response: fixture("hubspot-unknown-indicator")))
+    let unknownText = LegacyHubSpotStatusProvider(transport: HubSpotFixtureTransport(response: fixture("hubspot-unknown-status")))
+    let unknownIndicator = LegacyHubSpotStatusProvider(transport: HubSpotFixtureTransport(response: fixture("hubspot-unknown-indicator")))
     #expect(await unknownText.check(at: date) == .failed(CheckFailure(reason: .unrecognizedStatus(field: ".page-status .status", value: "Service state changed"), attemptedAt: date)))
     #expect(await unknownIndicator.check(at: date) == .failed(CheckFailure(reason: .unrecognizedStatus(field: "body.status-class", value: "investigating"), attemptedAt: date)))
 }

@@ -14,7 +14,7 @@ The extension treats only `resolved`, `postmortem`, and `completed` records as i
 
 ## 2. Map the overall condition
 
-Add [`GitHubStatusProvider.swift`](../../../Sources/ServiceProviders/BuiltIn/GitHubStatusProvider.swift). Map the indicator values explicitly:
+[`GitHubStatusProvider.swift`](../../../Sources/ServiceProviders/BuiltIn/GitHubStatusProvider.swift) uses the [Statuspage summary reader](../../../Sources/ServiceProviders/JSON/StatuspageSummary.swift). GitHub requires both the incident and maintenance arrays.
 
 | GitHub indicator | App condition |
 | --- | --- |
@@ -29,7 +29,7 @@ Missing summary fields, malformed JSON, and unknown indicator values produce a f
 
 For each incident and maintenance record, map its lifecycle status, title from `name`, optional `id`, and the first update body when present. Skip only the three terminal states from the source checker. Maintenance records receive maintenance impact; when the overall status is `none`, an active maintenance changes the condition to `maintenance`.
 
-An open incident remains present even when the overall indicator is `none`; the shared popover marks that observation as a red “Active issue.” This mirrors the source check's requirement that both the indicator and record lists be clear for a fully healthy result.
+A minor incident is orange and a major or critical incident is red even when the overall indicator is `none`. Scheduled work stays out of the active list until it starts.
 
 ## 4. Add fixtures
 

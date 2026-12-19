@@ -4,13 +4,13 @@ import Testing
 
 @Test func mondayMapsTheExactOperationalStatusText() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let provider = MondayStatusProvider(transport: MondayFixtureTransport(response: fixture("monday-operational")))
+    let provider = LegacyMondayStatusProvider(transport: MondayFixtureTransport(response: fixture("monday-operational")))
     #expect(await provider.check(at: date) == .observed(ServiceObservation(condition: .operational, activeIncidents: [], observedAt: date)))
 }
 
 @Test func mondayPrioritizesAnActiveIncidentOverTheSummaryText() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let provider = MondayStatusProvider(transport: MondayFixtureTransport(response: fixture("monday-active-incident")))
+    let provider = LegacyMondayStatusProvider(transport: MondayFixtureTransport(response: fixture("monday-active-incident")))
     let result = await provider.check(at: date)
     guard case .observed(let observation) = result, let incident = observation.activeIncidents.first else {
         Issue.record("The Monday incident was not returned.")
@@ -22,14 +22,14 @@ import Testing
 
 @Test func mondayMapsScheduledMaintenance() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let provider = MondayStatusProvider(transport: MondayFixtureTransport(response: fixture("monday-maintenance")))
+    let provider = LegacyMondayStatusProvider(transport: MondayFixtureTransport(response: fixture("monday-maintenance")))
     #expect(await provider.check(at: date) == .observed(ServiceObservation(condition: .maintenance, activeIncidents: [], observedAt: date)))
 }
 
 @Test func mondayRejectsMissingOrUnknownStatusText() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let missing = MondayStatusProvider(transport: MondayFixtureTransport(response: fixture("monday-missing-status")))
-    let unknown = MondayStatusProvider(transport: MondayFixtureTransport(response: fixture("monday-unknown-status")))
+    let missing = LegacyMondayStatusProvider(transport: MondayFixtureTransport(response: fixture("monday-missing-status")))
+    let unknown = LegacyMondayStatusProvider(transport: MondayFixtureTransport(response: fixture("monday-unknown-status")))
     #expect(await missing.check(at: date) == .failed(CheckFailure(reason: .missingField(name: ".page-status .status"), attemptedAt: date)))
     #expect(await unknown.check(at: date) == .failed(CheckFailure(reason: .unrecognizedStatus(field: ".page-status .status", value: "Service state changed"), attemptedAt: date)))
 }

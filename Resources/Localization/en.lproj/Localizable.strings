@@ -190,3 +190,13 @@
 "Scheduled" = "Scheduled";
 "In progress" = "In progress";
 "Verifying" = "Verifying";
+
+"Open for %@" = "Open for %@";
+"Open for less than a minute" = "Open for less than a minute";
+"Last valid check %@" = "Last valid check %@";
+"Last confirmed status" = "Last confirmed status";
+"Unknown impact" = "Unknown impact";
+"Regional locations" = "Regional locations";
+"Unconfirmed: %lld" = "Unconfirmed: %lld";
+"%@ · Unconfirmed: %lld" = "%@ · Unconfirmed: %lld";
+"%lld events" = "%lld events";

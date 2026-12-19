@@ -1,5 +1,9 @@
 # Implementing the Cloudways provider
 
+The app checks the [JSON summary](https://status.cloudways.com/api/v2/summary.json) using the [shared Statuspage reader](../../../Sources/ServiceProviders/JSON/StatuspageSummary.swift). The [provider contract tests](../../../Tests/ServiceProvidersTests/ProviderContractTests.swift) cover incident priority, maintenance, and invalid responses.
+
+## Historical HTML implementation (test target only)
+
 This tutorial ports the Cloudways status checker from the VS Code extension. The public page exposes a Statuspage style HTML summary with a body status class and unresolved incident titles.
 
 ## 1. Identify the source fields
@@ -13,7 +17,7 @@ The overall status is authoritative for the source check's `ok` value: it is hea
 
 ## 2. Add the Swift provider
 
-Implement [`CloudwaysStatusProvider.swift`](../../../Sources/ServiceProviders/BuiltIn/CloudwaysStatusProvider.swift) with the shared `HTTPTransport` and `HTMLStatusPageParser`. Splitting the body class on whitespace matters because it contains layout classes as well as its status token.
+Implement [`LegacyCloudwaysStatusProvider.swift`](../../../Tests/ServiceProvidersTests/HTMLReferences/LegacyCloudwaysStatusProvider.swift) with the shared `HTTPTransport` and `HTMLStatusPageParser`. Splitting the body class on whitespace matters because it contains layout classes as well as its status token.
 
 | Source suffix | App condition |
 | --- | --- |

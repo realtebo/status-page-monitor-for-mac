@@ -1,7 +1,8 @@
 import Foundation
+@testable import StatusPageMonitor
 import SwiftSoup
 
-struct NgrokStatusProvider: StatusProvider {
+struct LegacyNgrokStatusProvider: StatusProvider {
     private static let statusPageURL = URL(string: "https://status.ngrok.com/")!
     private static let statusSelector = ".page-status h2.status"
     private static let knownConditions: [String: ServiceCondition] = [
@@ -22,6 +23,9 @@ struct NgrokStatusProvider: StatusProvider {
         do {
             let response = try await transport.get(Self.statusPageURL)
             let document = try HTMLStatusPageParser.parse(response.body, baseURL: response.finalURL)
+            if let updates = try HTMLStatusPageParser.statuspageUpdates(in: document, at: date) {
+                return .observed(updates)
+            }
             let statusElement = try HTMLStatusPageParser.exactlyOneElement(Self.statusSelector, in: document)
             let statusText = try HTMLStatusPageParser.text(of: statusElement, selectedBy: Self.statusSelector)
 

@@ -4,27 +4,27 @@ import Testing
 
 @Test func ngrokRecognizesExactOperationalText() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let provider = NgrokStatusProvider(transport: NgrokFixtureTransport(response: fixture("ngrok-operational")))
+    let provider = LegacyNgrokStatusProvider(transport: NgrokFixtureTransport(response: fixture("ngrok-operational")))
     #expect(await provider.check(at: date) == .observed(ServiceObservation(condition: .operational, activeIncidents: [], observedAt: date)))
 }
 
 @Test func ngrokMapsNonOperationalTextToMajorOutage() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let provider = NgrokStatusProvider(transport: NgrokFixtureTransport(response: fixture("ngrok-non-operational")))
+    let provider = LegacyNgrokStatusProvider(transport: NgrokFixtureTransport(response: fixture("ngrok-non-operational")))
     #expect(await provider.check(at: date) == .observed(ServiceObservation(condition: .partialOutage, activeIncidents: [], observedAt: date)))
 }
 
 @Test func ngrokMapsKnownMaintenanceText() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let provider = NgrokStatusProvider(transport: NgrokFixtureTransport(response: fixture("ngrok-maintenance")))
+    let provider = LegacyNgrokStatusProvider(transport: NgrokFixtureTransport(response: fixture("ngrok-maintenance")))
     #expect(await provider.check(at: date) == .observed(ServiceObservation(condition: .maintenance, activeIncidents: [], observedAt: date)))
 }
 
 @Test func ngrokFailsWhenStatusTextIsMissingOrBlank() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let missing = NgrokStatusProvider(transport: NgrokFixtureTransport(response: fixture("ngrok-missing-status")))
-    let blank = NgrokStatusProvider(transport: NgrokFixtureTransport(response: fixture("ngrok-blank-status")))
-    let unknown = NgrokStatusProvider(transport: NgrokFixtureTransport(response: fixture("ngrok-unknown-status")))
+    let missing = LegacyNgrokStatusProvider(transport: NgrokFixtureTransport(response: fixture("ngrok-missing-status")))
+    let blank = LegacyNgrokStatusProvider(transport: NgrokFixtureTransport(response: fixture("ngrok-blank-status")))
+    let unknown = LegacyNgrokStatusProvider(transport: NgrokFixtureTransport(response: fixture("ngrok-unknown-status")))
     #expect(await missing.check(at: date) == .failed(CheckFailure(reason: .missingField(name: ".page-status h2.status"), attemptedAt: date)))
     #expect(await blank.check(at: date) == .failed(CheckFailure(reason: .missingField(name: ".page-status h2.status"), attemptedAt: date)))
     #expect(await unknown.check(at: date) == .failed(CheckFailure(reason: .unrecognizedStatus(field: ".page-status h2.status", value: "Service state changed"), attemptedAt: date)))

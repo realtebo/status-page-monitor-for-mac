@@ -1,6 +1,6 @@
 # Implementing the PayPal provider
 
-This tutorial ports the PayPal production-events check. It requests the events API rather than scraping the user-facing status page; an event is an outage only while it is open, belongs to production, and falls inside its date window.
+This tutorial ports the PayPal production-events check. The [shared JSON reader](../../../Sources/ServiceProviders/JSON/JSONResponseParser.swift) fetches the events API. The PayPal adapter filters open production events by their date windows.
 
 ## 1. Read the source request and response
 
@@ -17,7 +17,7 @@ Implement [`PayPalStatusProvider.swift`](../../../Sources/ServiceProviders/Built
 3. For production events, require `state`. Ignore any state other than the exact `open` value; resolved events are not current incidents.
 4. Parse optional `startDate` and `endDate` values. An absent, null, or empty bound is unbounded, matching the source check. A supplied but malformed timestamp fails the check instead of silently removing the bound.
 5. Include the event when `startDate` is absent or at/before the check time and `endDate` is absent or at/after the check time. Both comparisons are inclusive.
-6. Require a non-empty `summary` on each active event and expose it as the incident title. Active events map to `partialOutage`; an empty active-event list maps to `operational`.
+6. Require a non-empty `summary` on each active event and expose it as the incident title. Map `Maintenance` to maintenance and use the published `severity` for degraded performance, partial outages and major outages. An empty active list is operational.
 
 ## 3. Add fixtures and focused tests
 

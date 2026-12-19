@@ -18,7 +18,10 @@ import Testing
     let date = Date(timeIntervalSince1970: 1_800_000_000)
     let provider = try aircallProvider(using: "aircall-maintenance")
     #expect(await provider.check(at: date) == .observed(
-        ServiceObservation(condition: .maintenance, activeIncidents: [], observedAt: date)
+        ServiceObservation(condition: .maintenance, activeIncidents: [
+            ServiceIncident(id: nil, title: "Scheduled voice maintenance", status: .inProgress,
+                            impact: .maintenance, summary: nil, url: nil, startedAt: nil, updatedAt: nil)
+        ], observedAt: date)
     ))
 }
 
@@ -163,4 +166,26 @@ private enum ProviderFixtureError: Error {
             Issue.record("Unexpected Meilisearch state accepted")
         }
     }
+}
+
+@Test func meilisearchSeparatesActiveReportsFromScheduledAndResolvedWork() async throws {
+    let manifest = try bundledJSON(named: "meilisearch", in: Bundle(for: ProviderTestBundleAnchor.self))
+    let url = URL(string: "https://status.meilisearch.com/index.json")!
+    let json = """
+    {"data":{"attributes":{"aggregate_state":"operational"}},"included":[
+      {"type":"status_report","id":"a","attributes":{"title":"Latency","report_type":"incident","aggregate_state":"degraded","starts_at":"2026-12-01T10:00:00Z"}},
+      {"type":"status_report","id":"b","attributes":{"title":"Work","report_type":"maintenance","aggregate_state":"maintenance","starts_at":"2026-12-01T10:00:00Z"}},
+      {"type":"status_report","id":"c","attributes":{"aggregate_state":"resolved"}},
+      {"type":"status_report","id":"d","attributes":{"aggregate_state":"maintenance","starts_at":"2027-01-01T10:00:00Z"}},
+      {"type":"status_page_resource","id":"e","attributes":{"public_name":"FRA Cluster","status":"downtime"}}
+    ]}
+    """
+    let response = HTTPResponse(statusCode: 200, finalURL: url, mimeType: "application/json", body: Data(json.utf8))
+    let provider = try JSONManifestStatusProvider(manifestData: manifest,
+        transport: FixtureHTTPTransport(expectedURL: url, response: response))
+    let result = await provider.check(at: Date(timeIntervalSince1970: 1797663608))
+    guard case .observed(let observation) = result else { Issue.record("Missing Meilisearch observation"); return }
+    #expect(result.displayStatus == .degraded)
+    #expect(observation.activeIncidents.map(\.title) == ["Latency", "Work"])
+    #expect(observation.regionalComponents.map(\.name) == ["FRA Cluster"])
 }

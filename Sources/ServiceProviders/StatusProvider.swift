@@ -124,12 +124,53 @@ struct ServiceIncident: Codable, Equatable, Sendable {
     let url: URL?
     let startedAt: Date?
     let updatedAt: Date?
+    // Slack and PayPal report native event types instead of Statuspage impact codes.
+    var reportedCondition: ServiceCondition? = nil
 }
 
 struct AffectedServiceComponent: Codable, Equatable, Identifiable, Sendable {
     let id: String
     let name: String
     let condition: ServiceCondition
+}
+
+extension ServiceIncident {
+    var condition: ServiceCondition? {
+        switch impact {
+        case .major, .critical: .majorOutage
+        case .minor: .degradedPerformance
+        case .maintenance: .maintenance
+        case .some(.none): .operational
+        case nil: reportedCondition
+        }
+    }
+
+    var severity: Int {
+        if impact == .critical { return 5 }
+        return condition?.severity ?? 0
+    }
+
+    var isServiceIssue: Bool {
+        condition == .partialOutage || condition == .majorOutage || condition == .degradedPerformance
+    }
+
+    static func parseStart(_ value: String?) -> Date? {
+        guard let value else { return nil }
+        let format = Date.ISO8601FormatStyle(includingFractionalSeconds: value.contains("."))
+        return try? format.parse(value)
+    }
+}
+
+extension ServiceCondition {
+    var severity: Int {
+        switch self {
+        case .operational: 0
+        case .maintenance: 1
+        case .degradedPerformance: 2
+        case .partialOutage: 3
+        case .majorOutage: 4
+        }
+    }
 }
 
 struct ServiceObservation: Codable, Equatable, Sendable {
@@ -139,6 +180,7 @@ struct ServiceObservation: Codable, Equatable, Sendable {
     let providerReportsHealthy: Bool?
     let affectedComponents: [AffectedServiceComponent]?
     let highestIncidentImpact: IncidentImpact?
+    let regionalComponents: [AffectedServiceComponent]
 
     init(
         condition: ServiceCondition,
@@ -146,35 +188,33 @@ struct ServiceObservation: Codable, Equatable, Sendable {
         observedAt: Date,
         providerReportsHealthy: Bool? = nil,
         affectedComponents: [AffectedServiceComponent]? = nil,
-        rankIncidentsByImpact: Bool = false
+        regionalComponents: [AffectedServiceComponent] = [],
+        rankIncidentsByImpact: Bool = true
     ) {
-        if rankIncidentsByImpact, activeIncidents.allSatisfy({ $0.impact != nil }) {
-            self.activeIncidents = activeIncidents.sorted { $0.impact!.severityOrder > $1.impact!.severityOrder }
-            highestIncidentImpact = self.activeIncidents.first?.impact
-        } else {
-            self.activeIncidents = activeIncidents
-            highestIncidentImpact = nil
-        }
-        switch highestIncidentImpact {
-        case .major, .critical: self.condition = .majorOutage
-        case .minor: self.condition = .degradedPerformance
-        default: self.condition = condition
-        }
+        let current = activeIncidents.filter { $0.status != .scheduled }
+        self.activeIncidents = rankIncidentsByImpact ? current.sorted { $0.severity > $1.severity } : current
+        highestIncidentImpact = current.compactMap(\.impact).max { $0.severityOrder < $1.severityOrder }
+        let conditions = current.compactMap(\.condition) + (affectedComponents ?? []).map(\.condition)
+        self.condition = conditions.reduce(condition) { $1.severity > $0.severity ? $1 : $0 }
+        self.regionalComponents = regionalComponents
         self.observedAt = observedAt
         self.providerReportsHealthy = providerReportsHealthy
         self.affectedComponents = affectedComponents
     }
 
-    var isDegraded: Bool {
-        highestIncidentImpact == .minor || isDegradedWithoutIncident
+    // A lone unknown impact cannot confirm recovery. A known problem is still actionable.
+    var isConfirmed: Bool {
+        condition != .operational || !activeIncidents.contains { $0.condition == nil }
     }
 
+    var isDegraded: Bool { condition == .degradedPerformance }
+
     var isDegradedWithoutIncident: Bool {
-        condition == .degradedPerformance && activeIncidents.allSatisfy { $0.impact == .maintenance }
+        condition == .degradedPerformance && !activeIncidents.contains(where: \.isServiceIssue)
     }
 
     var isOperational: Bool {
-        providerReportsHealthy ?? (condition == .operational && activeIncidents.isEmpty)
+        isConfirmed && (condition == .maintenance || condition == .operational)
     }
 }
 

@@ -191,3 +191,13 @@
 "Scheduled" = "Pianificato";
 "In progress" = "In corso";
 "Verifying" = "In verifica";
+
+"Open for %@" = "Aperta da %@";
+"Open for less than a minute" = "Aperta da meno di un minuto";
+"Last valid check %@" = "Ultima verifica valida il %@";
+"Last confirmed status" = "Ultimo stato confermato";
+"Unknown impact" = "Impatto sconosciuto";
+"Regional locations" = "Sedi geografiche";
+"Unconfirmed: %lld" = "Non confermati: %lld";
+"%@ · Unconfirmed: %lld" = "%1$@ · Non confermati: %2$lld";
+"%lld events" = "%lld eventi";

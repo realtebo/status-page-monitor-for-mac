@@ -552,15 +552,17 @@ private final class MonitoringModel: ObservableObject {
         _ result: ProviderCheckResult?,
         refresh: @escaping @MainActor () async -> ProviderCheckResult?
     ) -> StatusMenuService {
-        StatusMenuService(
+        let reading = confirmedHealth.reading(for: id, attempt: result)
+        return StatusMenuService(
             id: id,
             name: name,
             statusPageURL: BuiltInServiceCatalog.definition(for: id)!.statusPageURL,
             isEnabled: enabled,
             isChecking: checking,
-            result: result,
-            timing: result.flatMap { confirmedHealth.period(for: id, result: $0) },
-            refresh: refresh
+            result: reading.result,
+            timing: reading.result.flatMap { confirmedHealth.period(for: id, result: $0) },
+            refresh: refresh,
+            unconfirmedAttempt: reading.unconfirmedAttempt
         )
     }
 
@@ -588,8 +590,10 @@ private final class MonitoringModel: ObservableObject {
         var counts = ServiceStatusCounts()
         var details: [RefreshDetails] = []
         for (provider, check) in zip(providers, checks) {
-            guard let result = await check.value else { continue }
-            if let detail = RefreshDetails(result, providerName: provider.name, timing: confirmedHealth.period(for: provider.id, result: result)) {
+            guard let attempt = await check.value else { continue }
+            let reading = confirmedHealth.reading(for: provider.id, attempt: attempt)
+            guard let result = reading.result else { continue }
+            if let detail = RefreshDetails(result, providerName: provider.name, unconfirmedAttempt: reading.unconfirmedAttempt, timing: confirmedHealth.period(for: provider.id, result: result)) {
                 details.append(detail)
             }
             counts.record(result)
@@ -606,7 +610,7 @@ private final class MonitoringModel: ObservableObject {
         }
         presentRefreshPanel(
             title: String(localized: LocalizedStringResource("Refresh all", locale: locale)),
-            message: summary,
+            message: counts.information == 0 ? summary : LocalizedStringResource("\(String(localized: summary)) · Unconfirmed: \(counts.information)", locale: locale),
             details: details
         )
     }
@@ -620,11 +624,17 @@ private final class MonitoringModel: ObservableObject {
         presentRefreshResult(result, for: provider, previousHealth: previousHealth)
     }
 
-    private func presentRefreshResult(_ result: ProviderCheckResult, for provider: StatusMenuService, previousHealth: Bool?) {
+    private func presentRefreshResult(_ attempt: ProviderCheckResult, for provider: StatusMenuService, previousHealth: Bool?) {
+        let reading = confirmedHealth.reading(for: provider.id, attempt: attempt)
+        guard let result = reading.result else { return }
         let locale = LocalizationManager.shared.locale
         let message: LocalizedStringResource
 
         switch result.displayStatus {
+        case _ where reading.unconfirmedAttempt != nil:
+            message = LocalizedStringResource("Last confirmed status", locale: locale)
+        case .information:
+            message = LocalizedStringResource("Unknown impact", locale: locale)
         case .maintenance:
             message = LocalizedStringResource("The service is under maintenance.", locale: locale)
         case .operational:
@@ -644,7 +654,7 @@ private final class MonitoringModel: ObservableObject {
         }
 
         let timing = confirmedHealth.period(for: provider.id, result: result)
-        let details = RefreshDetails(result, timing: timing)
+        let details = RefreshDetails(result, unconfirmedAttempt: reading.unconfirmedAttempt, timing: timing)
         presentRefreshPanel(title: provider.name, message: message, details: details.map { [$0] } ?? [],
                             summaryTiming: details == nil ? timing : nil)
     }
@@ -732,31 +742,15 @@ private final class MonitoringModel: ObservableObject {
 }
 
 enum ServiceDisplayStatus {
-    case operational, maintenance, degraded, issue, failed
+    case operational, maintenance, degraded, issue, failed, information
 
     var marker: String {
         switch self {
         case .operational: "🟢"
         case .maintenance: "🔵"
         case .issue: "🔴"
-        case .degraded, .failed: "🟠"
-        }
-    }
-
-    var color: Color {
-        switch self {
-        case .operational: .green
-        case .maintenance: .blue
-        case .issue: .red
-        case .degraded, .failed: .orange
-        }
-    }
-
-    var detailSymbol: String {
-        switch self {
-        case .failed: "exclamationmark.triangle.fill"
-        case .issue: "exclamationmark.circle.fill"
-        case .degraded, .operational, .maintenance: "circle.fill"
+        case .degraded: "🟠"
+        case .failed, .information: "⚪"
         }
     }
 
@@ -767,6 +761,7 @@ enum ServiceDisplayStatus {
         case .issue: "Active issue"
         case .degraded: "Degraded performance"
         case .failed: "Check failed"
+        case .information: "Unknown impact"
         }
     }
 }
@@ -774,9 +769,8 @@ enum ServiceDisplayStatus {
 extension ProviderCheckResult {
     var displayStatus: ServiceDisplayStatus {
         switch self {
-        case .observed(let observation) where observation.condition == .maintenance: .maintenance
-        case .observed(let observation) where observation.isDegraded: .degraded
-        case .observed(let observation): observation.isOperational ? .operational : .issue
+        case .observed(let observation) where !observation.isConfirmed: .information
+        case .observed(let observation): observation.condition.displayStatus
         case .failed: .failed
         }
     }
@@ -788,6 +782,7 @@ struct ServiceStatusCounts {
     private(set) var degraded = 0
     private(set) var issues = 0
     private(set) var failed = 0
+    private(set) var information = 0
 
     mutating func record(_ result: ProviderCheckResult) {
         switch result.displayStatus {
@@ -796,6 +791,7 @@ struct ServiceStatusCounts {
         case .degraded: degraded += 1
         case .issue: issues += 1
         case .failed: failed += 1
+        case .information: information += 1
         }
     }
 }
@@ -806,9 +802,14 @@ private struct RefreshDetails {
 
     let timing: ServiceHealthPeriod?
 
-    init?(_ result: ProviderCheckResult, providerName: String? = nil, timing: ServiceHealthPeriod?) {
+    let unconfirmedAttempt: ProviderCheckResult?
+
+    init?(_ result: ProviderCheckResult, providerName: String? = nil,
+          unconfirmedAttempt: ProviderCheckResult? = nil, timing: ServiceHealthPeriod?) {
         self.timing = timing
-        if result.displayStatus == .operational { return nil }
+        self.unconfirmedAttempt = unconfirmedAttempt
+        if case .observed(let observation) = result, result.displayStatus == .operational,
+           observation.activeIncidents.isEmpty, observation.regionalComponents.isEmpty, unconfirmedAttempt == nil { return nil }
         self.providerName = providerName
         self.result = result
     }
@@ -883,6 +884,9 @@ private struct RefreshResultView: View {
 
     private var listHeading: LocalizedStringKey {
         let statuses = Set(details.map { $0.result.displayStatus })
+        if statuses.contains(.information) || statuses.contains(.operational) || details.contains(where: { $0.unconfirmedAttempt != nil }) {
+            return "Service details"
+        }
         if statuses == [.degraded] { return "Degraded performance" }
         if statuses == [.maintenance] { return "Maintenance" }
         if statuses.contains(.degraded) || statuses.contains(.maintenance) { return "Service details" }
@@ -894,8 +898,7 @@ private struct RefreshResultView: View {
     private func detailRow(_ detail: RefreshDetails) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 9) {
             let status = detail.result.displayStatus
-            Image(systemName: status.detailSymbol)
-                .foregroundStyle(status.color)
+            Text(verbatim: status.marker)
                 .accessibilityLabel(Text(status.label))
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline) {
@@ -909,12 +912,17 @@ private struct RefreshResultView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                if let attempt = detail.unconfirmedAttempt, case .observed(let last) = detail.result {
+                    Text("Last valid check \(last.observedAt.formatted(date: .abbreviated, time: .shortened))")
+                        .font(.caption).foregroundStyle(.secondary)
+                    CheckInformation(attempt: attempt)
+                }
                 switch detail.result {
                 case .failed(let failure):
                     Text(failureDescription(failure.reason))
                 case .observed(let observation):
                     if observation.needsConditionLabel {
-                        if observation.condition == .operational { Text("No active incidents.") }
+                        if observation.condition == .operational && observation.activeIncidents.isEmpty { Text("No active incidents.") }
                         else { Text(conditionName(observation.condition, locale: locale)) }
                     }
                     if let components = observation.affectedComponents {
@@ -922,10 +930,15 @@ private struct RefreshResultView: View {
                             AffectedComponentLabel(component: component)
                         }
                     }
+                    if !observation.regionalComponents.isEmpty {
+                        DisclosureGroup("Regional locations") {
+                            ForEach(observation.regionalComponents) { AffectedComponentLabel(component: $0) }
+                        }
+                    }
                     ForEach(observation.activeIncidents.indices, id: \.self) { index in
                         let incident = observation.activeIncidents[index]
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(verbatim: incident.title).fontWeight(.medium)
+                            IncidentMenuLabel(incident: incident, marker: incident.marker)
                             if let summary = incident.summary?.trimmingCharacters(in: .whitespacesAndNewlines),
                                !summary.isEmpty, summary != incident.title {
                                 Text(verbatim: summary)
@@ -943,20 +956,30 @@ private struct RefreshResultView: View {
 
 private extension ServiceObservation {
     var needsConditionLabel: Bool {
-        activeIncidents.isEmpty && affectedComponents?.contains { $0.condition == condition } != true
+        !activeIncidents.contains { $0.condition == condition } &&
+            affectedComponents?.contains { $0.condition == condition } != true && isConfirmed
+    }
+}
+
+private extension ServiceCondition {
+    var displayStatus: ServiceDisplayStatus {
+        switch self {
+        case .majorOutage, .partialOutage: .issue
+        case .degradedPerformance: .degraded
+        case .maintenance: .maintenance
+        case .operational: .operational
+        }
+    }
+}
+
+extension ServiceIncident {
+    var marker: String {
+        guard impact != IncidentImpact.none, let condition else { return ServiceDisplayStatus.information.marker }
+        return condition.displayStatus.marker
     }
 }
 
 private extension IncidentImpact {
-    var menuColor: Color {
-        switch self {
-        case .critical, .major: .red
-        case .minor: .orange
-        case .maintenance: .blue
-        case .none: .secondary
-        }
-    }
-
     var menuLabel: LocalizedStringKey {
         switch self {
         case .critical: "Critical impact"
@@ -970,7 +993,9 @@ private extension IncidentImpact {
 
 private struct IncidentMenuLabel: View {
     let incident: ServiceIncident
-    let color: Color
+    let marker: String
+
+    @Environment(\.locale) private var locale
 
     private var phase: LocalizedStringKey? {
         switch incident.status {
@@ -986,20 +1011,40 @@ private struct IncidentMenuLabel: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: "circle.fill").font(.caption).foregroundStyle(color).accessibilityHidden(true)
+            Text(verbatim: marker).font(.caption).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: incident.title).fontWeight(.medium)
-                if incident.impact != nil || phase != nil {
-                    HStack(spacing: 4) {
-                        if let impact = incident.impact { Text(impact.menuLabel) }
-                        if let phase {
-                            if incident.impact != nil { Text(verbatim: "·") }
-                            Text(phase)
+                if incident.impact == IncidentImpact.none, let start = incident.startedAt {
+                    TimelineView(.periodic(from: start, by: 60)) { context in
+                        let elapsed = context.date.timeIntervalSince(start)
+                        if elapsed < 60 {
+                            Text("Open for less than a minute")
+                        } else {
+                            let duration = Duration.seconds(elapsed).formatted(
+                                .units(allowed: [.days, .hours, .minutes], width: .abbreviated,
+                                       maximumUnitCount: 2, fractionalPart: .hide(rounded: .towardZero)).locale(locale)
+                            )
+                            Text("Open for \(duration)")
                         }
                     }
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 }
+                HStack(spacing: 4) {
+                    if let impact = incident.impact {
+                        Text(impact.menuLabel)
+                    } else if let condition = incident.reportedCondition {
+                        Text(conditionName(condition, locale: locale))
+                    } else {
+                        Text("Unknown impact")
+                    }
+                    if let phase {
+                        Text(verbatim: "·")
+                        Text(phase)
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
         }
         .accessibilityElement(children: .combine)
@@ -1011,7 +1056,33 @@ private struct AffectedComponentLabel: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        Text(verbatim: component.name + " · " + String(localized: conditionName(component.condition, locale: locale)))
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(verbatim: component.condition.displayStatus.marker).font(.caption).accessibilityHidden(true)
+            Text(verbatim: component.name + " · " + String(localized: conditionName(component.condition, locale: locale)))
+        }
+    }
+}
+
+private struct CheckInformation: View {
+    let attempt: ProviderCheckResult
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        let style = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale)
+        VStack(alignment: .leading, spacing: 3) {
+            switch attempt {
+            case .failed(let failure):
+                Label(failureDescription(failure.reason), systemImage: "info.circle")
+                Text("Last checked \(failure.attemptedAt.formatted(style))")
+            case .observed(let observation):
+                ForEach(observation.activeIncidents.indices, id: \.self) { index in
+                    IncidentMenuLabel(incident: observation.activeIncidents[index], marker: ServiceDisplayStatus.information.marker)
+                }
+                Text("Last checked \(observation.observedAt.formatted(style))")
+            }
+        }
+        .font(.callout)
+        .foregroundStyle(.secondary)
     }
 }
 
@@ -1083,7 +1154,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
     private func updateStatusButton() {
         let counts = monitor.statusCounts
-        let warnings = counts.degraded + counts.failed
+        let warnings = counts.degraded
         let title = NSMutableAttributedString(string: "")
         let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
         var label = AppIdentity.displayName
@@ -1094,6 +1165,11 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         if warnings > 0 {
             title.append(NSAttributedString(string: " \(warnings)", attributes: [.foregroundColor: NSColor.systemOrange, .font: font]))
             label += ", " + string("Degraded: \(counts.degraded) · Failed checks: \(counts.failed)")
+        }
+        let unconfirmed = counts.failed + counts.information
+        if unconfirmed > 0 {
+            title.append(NSAttributedString(string: " \(unconfirmed)", attributes: [.foregroundColor: NSColor.secondaryLabelColor, .font: font]))
+            label += ", " + string("Unconfirmed: \(unconfirmed)")
         }
         if counts.maintenance > 0 {
             title.append(NSAttributedString(string: " \(counts.maintenance)", attributes: [.foregroundColor: NSColor.systemBlue, .font: font]))
@@ -1128,7 +1204,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     }
 
     func addServiceItems(_ providers: [StatusMenuService], to menu: NSMenu) {
-        let groups: [[ServiceDisplayStatus?]] = [[.issue], [.degraded, .failed], [.maintenance], [.operational], [nil]]
+        let groups: [[ServiceDisplayStatus?]] = [[.issue], [.degraded], [.maintenance], [.failed, .information], [.operational], [nil]]
         for statuses in groups {
             let section = providers.filter { statuses.contains($0.result?.displayStatus) }
             let isOperationalGroup = statuses == [.operational]
@@ -1165,6 +1241,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         case .degraded: suffix = string("Degraded performance")
         case .maintenance: suffix = string("Maintenance")
         case .failed: suffix = string("Check failed")
+        case .information: suffix = string("Unknown impact")
         case nil: suffix = string("Waiting")
         case .issue:
             if case .observed(let observation) = provider.result, observation.activeIncidents.isEmpty {
@@ -1172,13 +1249,18 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             }
         case .operational: break
         }
-        if case .observed(let observation) = provider.result, observation.highestIncidentImpact != nil,
-           observation.activeIncidents.count > 1 {
-            suffix = string("\(observation.activeIncidents.count) incidents")
+        if case .observed(let observation) = provider.result, observation.activeIncidents.count > 1 {
+            suffix = string("\(observation.activeIncidents.count) events")
         }
+        if provider.unconfirmedAttempt != nil { suffix = string("Last confirmed status") + " · ⓘ" }
         if provider.isChecking && !provider.isOperational { suffix = string("Checking") }
         let row = menu.addItem(withTitle: marker + provider.name + (suffix.map { " · " + $0 } ?? ""),
                                action: nil, keyEquivalent: "")
+        if provider.unconfirmedAttempt != nil, let info = row.title.range(of: "ⓘ", options: .backwards) {
+            let title = NSMutableAttributedString(string: row.title)
+            title.addAttribute(.foregroundColor, value: NSColor.secondaryLabelColor, range: NSRange(info, in: row.title))
+            row.attributedTitle = title
+        }
         if status == .issue, suffix == nil {
             row.setAccessibilityLabel(provider.name + " · " + string("Active issue"))
         }
@@ -1200,7 +1282,12 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         if let updated = provider.lastUpdatedAt {
             let style = Date.FormatStyle(date: .abbreviated,
                                          time: .shortened, locale: language.locale)
-            addInformation(Text("Last checked \(updated.formatted(style))")
+            if let attempt = provider.unconfirmedAttempt {
+                addInformation(CheckInformation(attempt: attempt), to: menu)
+            }
+            let stamp = provider.unconfirmedAttempt == nil ? Text("Last checked \(updated.formatted(style))")
+                : Text("Last valid check \(updated.formatted(style))")
+            addInformation(stamp
                 .font(.callout)
                 .foregroundStyle(.secondary), to: menu)
             menu.addItem(.separator())
@@ -1224,15 +1311,20 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
         switch result {
         case .observed(let observation):
-            guard status != .operational || !observation.activeIncidents.isEmpty else { return }
-            if observation.needsConditionLabel {
+            guard status != .operational || !observation.activeIncidents.isEmpty ||
+                    !observation.regionalComponents.isEmpty || provider.unconfirmedAttempt != nil else { return }
+            if observation.needsConditionLabel || status == .operational {
                 addInformation(Text(conditionName(observation.condition, locale: language.locale)), to: menu)
             }
             for incident in observation.activeIncidents {
-                if let impact = incident.impact {
-                    addInformation(IncidentMenuLabel(incident: incident, color: impact.menuColor), to: menu)
-                } else {
-                    addInformation(Text(verbatim: incident.title).fontWeight(.medium), to: menu)
+                addInformation(IncidentMenuLabel(incident: incident, marker: incident.marker), to: menu)
+            }
+            if !observation.regionalComponents.isEmpty {
+                let locations = NSMenu()
+                let item = menu.addItem(withTitle: string("Regional locations"), action: nil, keyEquivalent: "")
+                item.submenu = locations
+                for component in observation.regionalComponents {
+                    addInformation(AffectedComponentLabel(component: component), to: locations)
                 }
             }
             if let components = observation.affectedComponents {
@@ -1596,6 +1688,7 @@ struct StatusMenuService: Identifiable {
     let result: ProviderCheckResult?
     let timing: ServiceHealthPeriod?
     let refresh: @MainActor () async -> ProviderCheckResult?
+    var unconfirmedAttempt: ProviderCheckResult? = nil
 
     var isOperational: Bool {
         result?.displayStatus == .operational

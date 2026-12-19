@@ -10,7 +10,7 @@ Aircall publishes a human-readable [status page](https://status.aircall.com/) an
 curl -fsSL https://status.aircall.com/api/v2/summary.json
 ```
 
-The summary has a top-level `status.indicator` and an `incidents` array. Each incident contains its own `id`, `name`, `status`, `impact`, `incident_updates`, `shortlink`, `created_at`, and `updated_at` fields. Statuspage summaries can also contain a separate `scheduled_maintenances` array; manifest v1 supports one incident collection, so this first integration maps `/incidents` and does not expose that separate array. Supporting both needs a manifest-schema change.
+The summary has a top-level `status.indicator` and an `incidents` array. Each incident contains its own `id`, `name`, `status`, `impact`, `incident_updates`, `shortlink`, `created_at`, and `updated_at` fields. The manifest maps `/incidents`. The [Statuspage summary reader](../../../Sources/ServiceProviders/JSON/StatuspageSummary.swift) reads active maintenance and affected components from the same document.
 
 ## 2. Declare the service and endpoint
 
@@ -82,7 +82,8 @@ The `incidents.pointer` selects the array. The remaining pointers are relative t
         "none": "none",
         "minor": "minor",
         "major": "major",
-        "critical": "critical"
+        "critical": "critical",
+        "maintenance": "maintenance"
       }
     },
     "summaryPointer": "/incident_updates/0/body",
@@ -97,7 +98,7 @@ The update pointer selects the first update's body using array index `0`. The ru
 
 ## 5. Trace the runtime path
 
-`JSONManifestStatusProvider` decodes the manifest, asks the shared `HTTPTransport` for the configured GET, parses the JSON response, then applies the condition and incident pointers. It returns either `.observed(ServiceObservation)` or `.failed(CheckFailure)`. Network, malformed JSON, missing fields, and unknown mappings remain check failures, separate from vendor outages.
+`JSONManifestStatusProvider` decodes the manifest and applies its condition and incident pointers to the document from the [shared JSON reader](../../../Sources/ServiceProviders/JSON/JSONResponseParser.swift). It returns either `.observed(ServiceObservation)` or `.failed(CheckFailure)`. Network errors, malformed JSON, missing required fields and unknown lifecycle or page status values fail the check. Events with missing or unknown impact retain a gray indicator.
 
 `MonitoringModel` loads the bundled `aircall.json` when Aircall is enabled, starts one check from the app launch delegate, then repeats at the saved interval. Enabling Aircall also starts a check immediately; changing the interval reschedules the next check. The menu bar popover and dashboard observe the same model, so they show the same latest condition or check failure.
 
@@ -106,7 +107,7 @@ The update pointer selects the first update's body using array index `0`. The ru
 Add the manifest and fixture files to the test target's resources. The Aircall test uses `FixtureHTTPTransport`, so it exercises the same provider code without making a live network request. The checked-in fixtures cover:
 
 - `aircall-operational.json`: `status.indicator` is `none`, with no incidents.
-- `aircall-maintenance.json` reports service maintenance with no active incidents.
+- `aircall-maintenance.json` includes a maintenance event in progress.
 - `aircall-active-incident.json`: a synthetic major incident with all mapped details. It is test data, not a report of a real Aircall outage.
 - `aircall-resolved-incident.json`: `resolved` and `completed` entries are omitted.
 - `aircall-unknown-indicator.json`: the unmapped `maintenance-mode` value fails the check.

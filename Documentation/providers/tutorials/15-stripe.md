@@ -1,5 +1,9 @@
 # Implementing the Stripe provider
 
+The app checks the [JSON summary](https://www.stripestatus.com/api/v2/summary.json) using the [shared Statuspage reader](../../../Sources/ServiceProviders/JSON/StatuspageSummary.swift). The [provider contract tests](../../../Tests/ServiceProvidersTests/ProviderContractTests.swift) cover incident priority, maintenance, and invalid responses.
+
+## Historical HTML implementation (test target only)
+
 This tutorial ports the Stripe checker from the VS Code extension. Its source rule combines three signals: the page body, an optional `.all-clear` message, and the first unresolved incident title. Keep the precedence explicit because an all-clear phrase in the body wins even if an incident title is also present.
 
 ## 1. Identify the source selectors
@@ -15,7 +19,7 @@ Whitespace is collapsed and body matching is case-insensitive. The all-clear ele
 
 ## 2. Port the exact all-clear rule
 
-Implement [`StripeStatusProvider.swift`](../../../Sources/ServiceProviders/BuiltIn/StripeStatusProvider.swift) with the shared bounded HTTP transport and HTML parser. The source reports operational when any of these is true:
+Implement [`LegacyStripeStatusProvider.swift`](../../../Tests/ServiceProvidersTests/HTMLReferences/LegacyStripeStatusProvider.swift) with the shared bounded HTTP transport and HTML parser. The source reports operational when any of these is true:
 
 1. `All systems operational` occurs anywhere in the normalized body text;
 2. there is no incident title and `.all-clear` has nonempty text;

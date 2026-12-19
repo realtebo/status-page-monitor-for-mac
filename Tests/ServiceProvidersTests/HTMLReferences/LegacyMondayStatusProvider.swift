@@ -1,7 +1,8 @@
 import Foundation
+@testable import StatusPageMonitor
 import SwiftSoup
 
-struct MondayStatusProvider: StatusProvider {
+struct LegacyMondayStatusProvider: StatusProvider {
     private static let pageURL = URL(string: "https://status.monday.com/")!
     private static let statusSelector = ".page-status .status"
     private static let incidentSelector = ".unresolved-incidents .unresolved-incident .incident-title .actual-title"
@@ -25,6 +26,9 @@ struct MondayStatusProvider: StatusProvider {
         do {
             let response = try await transport.get(Self.pageURL)
             let document = try HTMLStatusPageParser.parse(response.body, baseURL: response.finalURL)
+            if let updates = try HTMLStatusPageParser.statuspageUpdates(in: document, at: date) {
+                return .observed(updates)
+            }
             let incidents = try HTMLStatusPageParser.matchingElements(Self.incidentSelector, in: document).map { element in
                 ServiceIncident(
                     id: nil,

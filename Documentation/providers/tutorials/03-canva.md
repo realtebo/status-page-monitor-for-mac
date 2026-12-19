@@ -8,15 +8,16 @@ The extension reads `https://www.canvastatus.com/api/v2/summary.json`. It examin
 
 ## 2. Map the overall condition
 
-Add [`CanvaStatusProvider.swift`](../../../Sources/ServiceProviders/BuiltIn/CanvaStatusProvider.swift). Its explicit mapping is:
+[`CanvaStatusProvider.swift`](../../../Sources/ServiceProviders/BuiltIn/CanvaStatusProvider.swift) selects Canva in the [Statuspage summary reader](../../../Sources/ServiceProviders/JSON/StatuspageSummary.swift). The overall indicator uses the following mapping.
 
 | Canva indicator | App condition |
 | --- | --- |
 | `none` | `operational` |
+| `maintenance` | `maintenance` |
 | `minor` | `degradedPerformance` |
 | `major`, `critical` | `majorOutage` |
 
-The provider treats a missing field, malformed response, or unmapped value as a failed check. It never assumes an unknown value means operational.
+A missing required field, malformed response or unknown page indicator fails the check.
 
 ## 3. Read incidents and maintenance
 
@@ -26,11 +27,11 @@ An active scheduled maintenance is represented as a `ServiceIncident` with maint
 
 ## 4. Add fixtures and focused tests
 
-Add deterministic summary responses under [`Tests/ServiceProvidersTests/Fixtures`](../../../Tests/ServiceProvidersTests/Fixtures): operational, active incident plus resolved incident (with `indicator: none` to prove open incidents remain visible), ongoing maintenance, and an unknown indicator. `CanvaProviderTests.swift` injects these responses using a fake `HTTPTransport`; tests do not call Canva. The shared popover indicator marks any observation containing an active incident red and labels it “Active issue,” even when the summary indicator says `none`.
+Add deterministic summary responses under [`Tests/ServiceProvidersTests/Fixtures`](../../../Tests/ServiceProvidersTests/Fixtures): operational, active incident plus resolved incident (with `indicator: none` to prove open incidents remain visible), ongoing maintenance, and an unknown indicator. `CanvaProviderTests.swift` injects these responses using a fake `HTTPTransport`; tests do not call Canva. The most severe active impact, functional component or overall condition determines the provider color.
 
 ## 5. Wire the app controls
 
-Persist a dedicated `monitor.canva.enabled` setting. Include it in startup and periodic scheduling, then expose its result in the dashboard and popover. Keep the refresh button on Canva's dashboard row. The popover status indicator uses the shared status-to-color mapping, including orange for failed checks.
+Persist a dedicated `monitor.canva.enabled` setting. Include it in startup and periodic scheduling, then expose its result in the dashboard and popover. Keep the refresh button on Canva's dashboard row. The popover status indicator uses the shared status-to-color mapping, including orange for minor incidents and gray for unknown impacts.
 
 ## 6. Verify
 

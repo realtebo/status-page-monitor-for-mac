@@ -1,7 +1,8 @@
 import Foundation
+@testable import StatusPageMonitor
 import SwiftSoup
 
-struct RegisterStatusProvider: StatusProvider {
+struct LegacyRegisterStatusProvider: StatusProvider {
     private static let statusPageURL = URL(string: "https://status.register.it/")!
     private static let statusSelector = ".page-status .status"
     private static let incidentSelector = ".unresolved-incident"
@@ -39,6 +40,9 @@ struct RegisterStatusProvider: StatusProvider {
         do {
             let response = try await transport.get(Self.statusPageURL)
             let document = try HTMLStatusPageParser.parse(response.body, baseURL: response.finalURL)
+            if let updates = try HTMLStatusPageParser.statuspageUpdates(in: document, at: date) {
+                return .observed(updates)
+            }
             let indicator = try statusIndicator(in: document)
             let statusText = try firstText(Self.statusSelector, in: document)
             let fallbackMessage = statusText ?? indicator.flatMap { Self.labelsByIndicator[$0] }

@@ -8,7 +8,7 @@ The checker requests `https://status.mongodb.com/api/v2/summary.json` and reads 
 
 ## 2. Map the overall status
 
-Implement [`MongoDBStatusProvider.swift`](../../../Sources/ServiceProviders/BuiltIn/MongoDBStatusProvider.swift) and map the indicator:
+[`MongoDBStatusProvider.swift`](../../../Sources/ServiceProviders/BuiltIn/MongoDBStatusProvider.swift) uses the [Statuspage summary reader](../../../Sources/ServiceProviders/JSON/StatuspageSummary.swift) with the following indicator mapping.
 
 | MongoDB indicator | App condition |
 | --- | --- |
@@ -21,7 +21,7 @@ The provider requires the summary status and incident array. An absent `resolved
 
 ## 3. Extract active incidents
 
-Keep records whose `resolved_at` is `null`, and include their `name` in the app result. Resolved records are omitted. If an active record exists while the overall indicator says `none`, expose it as an active issue so the popover still turns red; the app does not invent an impact or incident timestamp.
+Keep records whose `resolved_at` is `null`, and include their `name` in the app result. Resolved records are omitted. An open `major` or `critical` incident remains red even when the overall indicator says `none`. A notice with impact `none` leaves the service color unchanged. Missing impact appears in gray.
 
 ## 4. Add fixtures
 

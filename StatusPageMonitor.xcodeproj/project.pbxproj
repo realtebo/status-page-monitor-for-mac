@@ -109,6 +109,7 @@
 			isa = PBXGroup;
 			children = (
 				C103A0D180354684A8BA6A11 /* ProviderManifest.swift */,
+				C817A0D180354684A8BA6A11 /* StatuspageSummary.swift */,
 				C107A0D180354684A8BA6A11 /* JSONResponseParser.swift */,
 				C110A0D180354684A8BA6A11 /* JSONManifestStatusProvider.swift */,
 			);
@@ -138,18 +139,11 @@
 				C111A0D180354684A8BA6A11 /* BigCommerceStatusProvider.swift */,
 				C112A0D180354684A8BA6A11 /* CanvaStatusProvider.swift */,
 				C113A0D180354684A8BA6A11 /* CloudflareStatusProvider.swift */,
-				C114A0D180354684A8BA6A11 /* CloudwaysStatusProvider.swift */,
 				C115A0D180354684A8BA6A11 /* GitHubStatusProvider.swift */,
-				C117A0D180354684A8BA6A11 /* HubSpotStatusProvider.swift */,
 				C118A0D180354684A8BA6A11 /* MongoDBStatusProvider.swift */,
-				C119A0D180354684A8BA6A11 /* MondayStatusProvider.swift */,
-				C120A0D180354684A8BA6A11 /* NgrokStatusProvider.swift */,
 				C121A0D180354684A8BA6A11 /* OpenAIStatusProvider.swift */,
-				C122A0D180354684A8BA6A11 /* RegisterStatusProvider.swift */,
 				C123A0D180354684A8BA6A11 /* PayPalStatusProvider.swift */,
 				C124A0D180354684A8BA6A11 /* SlackStatusProvider.swift */,
-				C125A0D180354684A8BA6A11 /* StripeStatusProvider.swift */,
-				C126A0D180354684A8BA6A11 /* VercelStatusProvider.swift */,
 			);
 			path = BuiltIn;
 			sourceTree = "<group>";
@@ -157,6 +151,13 @@
 		C002A0D180354684A8BA6A11 /* ServiceProvidersTests */ = {
 			isa = PBXGroup;
 			children = (
+				C114A0D180354684A8BA6A11 /* LegacyCloudwaysStatusProvider.swift */,
+				C117A0D180354684A8BA6A11 /* LegacyHubSpotStatusProvider.swift */,
+				C119A0D180354684A8BA6A11 /* LegacyMondayStatusProvider.swift */,
+				C120A0D180354684A8BA6A11 /* LegacyNgrokStatusProvider.swift */,
+				C122A0D180354684A8BA6A11 /* LegacyRegisterStatusProvider.swift */,
+				C125A0D180354684A8BA6A11 /* LegacyStripeStatusProvider.swift */,
+				C126A0D180354684A8BA6A11 /* LegacyVercelStatusProvider.swift */,
 				C201A0D180354684A8BA6A11 /* ProviderContractTests.swift */,
 				C202A0D180354684A8BA6A11 /* ProviderManifestTests.swift */,
 				C203A0D180354684A8BA6A11 /* RuntimeParsingTests.swift */,
@@ -433,6 +434,7 @@
 			path = HTTPResponseLimits.swift;
 			sourceTree = "<group>";
 		};
+		C817A0D180354684A8BA6A11 /* StatuspageSummary.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatuspageSummary.swift; sourceTree = "<group>"; };
 		C107A0D180354684A8BA6A11 /* JSONResponseParser.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -481,18 +483,18 @@
 			path = CloudflareStatusProvider.swift;
 			sourceTree = "<group>";
 		};
-		C114A0D180354684A8BA6A11 /* CloudwaysStatusProvider.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudwaysStatusProvider.swift; sourceTree = "<group>"; };
+		C114A0D180354684A8BA6A11 /* LegacyCloudwaysStatusProvider.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTMLReferences/LegacyCloudwaysStatusProvider.swift; sourceTree = "<group>"; };
 		C115A0D180354684A8BA6A11 /* GitHubStatusProvider.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubStatusProvider.swift; sourceTree = "<group>"; };
-		C117A0D180354684A8BA6A11 /* HubSpotStatusProvider.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HubSpotStatusProvider.swift; sourceTree = "<group>"; };
+		C117A0D180354684A8BA6A11 /* LegacyHubSpotStatusProvider.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTMLReferences/LegacyHubSpotStatusProvider.swift; sourceTree = "<group>"; };
 		C118A0D180354684A8BA6A11 /* MongoDBStatusProvider.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MongoDBStatusProvider.swift; sourceTree = "<group>"; };
-		C119A0D180354684A8BA6A11 /* MondayStatusProvider.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MondayStatusProvider.swift; sourceTree = "<group>"; };
-		C120A0D180354684A8BA6A11 /* NgrokStatusProvider.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NgrokStatusProvider.swift; sourceTree = "<group>"; };
+		C119A0D180354684A8BA6A11 /* LegacyMondayStatusProvider.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTMLReferences/LegacyMondayStatusProvider.swift; sourceTree = "<group>"; };
+		C120A0D180354684A8BA6A11 /* LegacyNgrokStatusProvider.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTMLReferences/LegacyNgrokStatusProvider.swift; sourceTree = "<group>"; };
 		C121A0D180354684A8BA6A11 /* OpenAIStatusProvider.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenAIStatusProvider.swift; sourceTree = "<group>"; };
-		C122A0D180354684A8BA6A11 /* RegisterStatusProvider.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegisterStatusProvider.swift; sourceTree = "<group>"; };
+		C122A0D180354684A8BA6A11 /* LegacyRegisterStatusProvider.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTMLReferences/LegacyRegisterStatusProvider.swift; sourceTree = "<group>"; };
 		C123A0D180354684A8BA6A11 /* PayPalStatusProvider.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PayPalStatusProvider.swift; sourceTree = "<group>"; };
 		C124A0D180354684A8BA6A11 /* SlackStatusProvider.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlackStatusProvider.swift; sourceTree = "<group>"; };
-		C125A0D180354684A8BA6A11 /* StripeStatusProvider.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StripeStatusProvider.swift; sourceTree = "<group>"; };
-		C126A0D180354684A8BA6A11 /* VercelStatusProvider.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VercelStatusProvider.swift; sourceTree = "<group>"; };
+		C125A0D180354684A8BA6A11 /* LegacyStripeStatusProvider.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTMLReferences/LegacyStripeStatusProvider.swift; sourceTree = "<group>"; };
+		C126A0D180354684A8BA6A11 /* LegacyVercelStatusProvider.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTMLReferences/LegacyVercelStatusProvider.swift; sourceTree = "<group>"; };
 		C204A0D180354684A8BA6A11 /* AircallProviderTests.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -763,6 +765,7 @@
 			isa = PBXBuildFile;
 			fileRef = C106A0D180354684A8BA6A11 /* HTTPResponseLimits.swift */;
 		};
+		D817A0D180354684A8BA6A11 /* StatuspageSummary.swift in Sources */ = { isa = PBXBuildFile; fileRef = C817A0D180354684A8BA6A11 /* StatuspageSummary.swift */; };
 		D107A0D180354684A8BA6A11 /* JSONResponseParser.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = C107A0D180354684A8BA6A11 /* JSONResponseParser.swift */;
@@ -788,18 +791,18 @@
 			fileRef = C112A0D180354684A8BA6A11 /* CanvaStatusProvider.swift */;
 		};
 		D113A0D180354684A8BA6A11 /* CloudflareStatusProvider.swift in Sources */ = { isa = PBXBuildFile; fileRef = C113A0D180354684A8BA6A11 /* CloudflareStatusProvider.swift */; };
-		D114A0D180354684A8BA6A11 /* CloudwaysStatusProvider.swift in Sources */ = { isa = PBXBuildFile; fileRef = C114A0D180354684A8BA6A11 /* CloudwaysStatusProvider.swift */; };
+		D114A0D180354684A8BA6A11 /* LegacyCloudwaysStatusProvider.swift in Sources */ = { isa = PBXBuildFile; fileRef = C114A0D180354684A8BA6A11 /* LegacyCloudwaysStatusProvider.swift */; };
 		D115A0D180354684A8BA6A11 /* GitHubStatusProvider.swift in Sources */ = { isa = PBXBuildFile; fileRef = C115A0D180354684A8BA6A11 /* GitHubStatusProvider.swift */; };
-		D117A0D180354684A8BA6A11 /* HubSpotStatusProvider.swift in Sources */ = { isa = PBXBuildFile; fileRef = C117A0D180354684A8BA6A11 /* HubSpotStatusProvider.swift */; };
+		D117A0D180354684A8BA6A11 /* LegacyHubSpotStatusProvider.swift in Sources */ = { isa = PBXBuildFile; fileRef = C117A0D180354684A8BA6A11 /* LegacyHubSpotStatusProvider.swift */; };
 		D118A0D180354684A8BA6A11 /* MongoDBStatusProvider.swift in Sources */ = { isa = PBXBuildFile; fileRef = C118A0D180354684A8BA6A11 /* MongoDBStatusProvider.swift */; };
-		D119A0D180354684A8BA6A11 /* MondayStatusProvider.swift in Sources */ = { isa = PBXBuildFile; fileRef = C119A0D180354684A8BA6A11 /* MondayStatusProvider.swift */; };
-		D120A0D180354684A8BA6A11 /* NgrokStatusProvider.swift in Sources */ = { isa = PBXBuildFile; fileRef = C120A0D180354684A8BA6A11 /* NgrokStatusProvider.swift */; };
+		D119A0D180354684A8BA6A11 /* LegacyMondayStatusProvider.swift in Sources */ = { isa = PBXBuildFile; fileRef = C119A0D180354684A8BA6A11 /* LegacyMondayStatusProvider.swift */; };
+		D120A0D180354684A8BA6A11 /* LegacyNgrokStatusProvider.swift in Sources */ = { isa = PBXBuildFile; fileRef = C120A0D180354684A8BA6A11 /* LegacyNgrokStatusProvider.swift */; };
 		D121A0D180354684A8BA6A11 /* OpenAIStatusProvider.swift in Sources */ = { isa = PBXBuildFile; fileRef = C121A0D180354684A8BA6A11 /* OpenAIStatusProvider.swift */; };
-		D122A0D180354684A8BA6A11 /* RegisterStatusProvider.swift in Sources */ = { isa = PBXBuildFile; fileRef = C122A0D180354684A8BA6A11 /* RegisterStatusProvider.swift */; };
+		D122A0D180354684A8BA6A11 /* LegacyRegisterStatusProvider.swift in Sources */ = { isa = PBXBuildFile; fileRef = C122A0D180354684A8BA6A11 /* LegacyRegisterStatusProvider.swift */; };
 		D123A0D180354684A8BA6A11 /* PayPalStatusProvider.swift in Sources */ = { isa = PBXBuildFile; fileRef = C123A0D180354684A8BA6A11 /* PayPalStatusProvider.swift */; };
 		D124A0D180354684A8BA6A11 /* SlackStatusProvider.swift in Sources */ = { isa = PBXBuildFile; fileRef = C124A0D180354684A8BA6A11 /* SlackStatusProvider.swift */; };
-		D125A0D180354684A8BA6A11 /* StripeStatusProvider.swift in Sources */ = { isa = PBXBuildFile; fileRef = C125A0D180354684A8BA6A11 /* StripeStatusProvider.swift */; };
-		D126A0D180354684A8BA6A11 /* VercelStatusProvider.swift in Sources */ = { isa = PBXBuildFile; fileRef = C126A0D180354684A8BA6A11 /* VercelStatusProvider.swift */; };
+		D125A0D180354684A8BA6A11 /* LegacyStripeStatusProvider.swift in Sources */ = { isa = PBXBuildFile; fileRef = C125A0D180354684A8BA6A11 /* LegacyStripeStatusProvider.swift */; };
+		D126A0D180354684A8BA6A11 /* LegacyVercelStatusProvider.swift in Sources */ = { isa = PBXBuildFile; fileRef = C126A0D180354684A8BA6A11 /* LegacyVercelStatusProvider.swift */; };
 		D501A0D180354684A8BA6A11 /* LocalizationManager.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = C501A0D180354684A8BA6A11 /* LocalizationManager.swift */;
@@ -1044,23 +1047,17 @@
 				D103A0D180354684A8BA6A11 /* ProviderManifest.swift in Sources */,
 				D105A0D180354684A8BA6A11 /* HTTPTransport.swift in Sources */,
 				D106A0D180354684A8BA6A11 /* HTTPResponseLimits.swift in Sources */,
+				D817A0D180354684A8BA6A11 /* StatuspageSummary.swift in Sources */,
 				D107A0D180354684A8BA6A11 /* JSONResponseParser.swift in Sources */,
 				D110A0D180354684A8BA6A11 /* JSONManifestStatusProvider.swift in Sources */,
 				D111A0D180354684A8BA6A11 /* BigCommerceStatusProvider.swift in Sources */,
 				D112A0D180354684A8BA6A11 /* CanvaStatusProvider.swift in Sources */,
 				D113A0D180354684A8BA6A11 /* CloudflareStatusProvider.swift in Sources */,
-				D114A0D180354684A8BA6A11 /* CloudwaysStatusProvider.swift in Sources */,
 				D115A0D180354684A8BA6A11 /* GitHubStatusProvider.swift in Sources */,
-				D117A0D180354684A8BA6A11 /* HubSpotStatusProvider.swift in Sources */,
 				D118A0D180354684A8BA6A11 /* MongoDBStatusProvider.swift in Sources */,
-				D119A0D180354684A8BA6A11 /* MondayStatusProvider.swift in Sources */,
-				D120A0D180354684A8BA6A11 /* NgrokStatusProvider.swift in Sources */,
 				D121A0D180354684A8BA6A11 /* OpenAIStatusProvider.swift in Sources */,
-				D122A0D180354684A8BA6A11 /* RegisterStatusProvider.swift in Sources */,
 				D123A0D180354684A8BA6A11 /* PayPalStatusProvider.swift in Sources */,
 				D124A0D180354684A8BA6A11 /* SlackStatusProvider.swift in Sources */,
-				D125A0D180354684A8BA6A11 /* StripeStatusProvider.swift in Sources */,
-				D126A0D180354684A8BA6A11 /* VercelStatusProvider.swift in Sources */,
 				D108A0D180354684A8BA6A11 /* HTMLStatusPageParser.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1087,6 +1084,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				08B78BF94DE046B0A5B3292E /* AppShellTests.swift in Sources */,
+				D114A0D180354684A8BA6A11 /* LegacyCloudwaysStatusProvider.swift in Sources */,
+				D117A0D180354684A8BA6A11 /* LegacyHubSpotStatusProvider.swift in Sources */,
+				D119A0D180354684A8BA6A11 /* LegacyMondayStatusProvider.swift in Sources */,
+				D120A0D180354684A8BA6A11 /* LegacyNgrokStatusProvider.swift in Sources */,
+				D122A0D180354684A8BA6A11 /* LegacyRegisterStatusProvider.swift in Sources */,
+				D125A0D180354684A8BA6A11 /* LegacyStripeStatusProvider.swift in Sources */,
+				D126A0D180354684A8BA6A11 /* LegacyVercelStatusProvider.swift in Sources */,
 				D201A0D180354684A8BA6A11 /* ProviderContractTests.swift in Sources */,
 				D202A0D180354684A8BA6A11 /* ProviderManifestTests.swift in Sources */,
 				D203A0D180354684A8BA6A11 /* RuntimeParsingTests.swift in Sources */,
@@ -1290,7 +1294,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 				INFOPLIST_KEY_LSUIElement = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				MARKETING_VERSION = 1.3.0;
+				MARKETING_VERSION = 1.4.0;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = org.statuspagemonitor.mac;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1309,7 +1313,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 				INFOPLIST_KEY_LSUIElement = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				MARKETING_VERSION = 1.3.0;
+				MARKETING_VERSION = 1.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.statuspagemonitor.mac;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 6.0;

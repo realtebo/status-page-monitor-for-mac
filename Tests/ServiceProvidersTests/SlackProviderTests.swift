@@ -12,7 +12,7 @@ import Testing
         let observation = try await observed(response)
         #expect(observation.condition == .operational)
         #expect(observation.isOperational)
-        #expect(observation.activeIncidents.isEmpty)
+        #expect(observation.activeIncidents.map(\.impact) == [IncidentImpact.none])
     }
 
     @Test func okWithNoEventsIsOperational() async throws {
@@ -30,7 +30,7 @@ import Testing
             """)
         #expect(observation.condition == .partialOutage)
         #expect(!observation.isOperational)
-        #expect(observation.activeIncidents.map(\.title) == ["Messages delayed"])
+        #expect(observation.activeIncidents.map(\.title) == ["Messages delayed", "Encryption rollout"])
         #expect(observation.activeIncidents.first?.id == "1585")
     }
 
@@ -53,9 +53,14 @@ import Testing
                 {"type":"maintenance","status":"\(status)","title":"Planned work"}
             ]}
             """)
-        #expect(observation.condition == .maintenance)
         #expect(observation.isOperational)
-        #expect(observation.activeIncidents.first?.impact == .maintenance)
+        if status == "active" {
+            #expect(observation.condition == .maintenance)
+            #expect(observation.activeIncidents.first?.impact == .maintenance)
+        } else {
+            #expect(observation.condition == .operational)
+            #expect(observation.activeIncidents.isEmpty)
+        }
     }
 
     @Test func closedEventsDoNotHideAnActiveNotice() async throws {
@@ -68,7 +73,7 @@ import Testing
             ]}
             """)
         #expect(observation.condition == .operational)
-        #expect(observation.activeIncidents.isEmpty)
+        #expect(observation.activeIncidents.map(\.title) == ["Encryption rollout"])
     }
 
     @Test(arguments: [

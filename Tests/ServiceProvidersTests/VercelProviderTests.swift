@@ -4,13 +4,13 @@ import Testing
 
 @Test func vercelRecognizesExactOperationalStatusText() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let provider = VercelStatusProvider(transport: VercelFixtureTransport(response: fixture("vercel-operational")))
+    let provider = LegacyVercelStatusProvider(transport: VercelFixtureTransport(response: fixture("vercel-operational")))
     #expect(await provider.check(at: date) == .observed(ServiceObservation(condition: .operational, activeIncidents: [], observedAt: date)))
 }
 
 @Test func vercelPrioritizesTheFirstActiveIncidentTitle() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let provider = VercelStatusProvider(transport: VercelFixtureTransport(response: fixture("vercel-active-incident")))
+    let provider = LegacyVercelStatusProvider(transport: VercelFixtureTransport(response: fixture("vercel-active-incident")))
     let result = await provider.check(at: date)
     guard case .observed(let observation) = result, let incident = observation.activeIncidents.first else {
         Issue.record("The unresolved Vercel incident was not returned.")
@@ -23,7 +23,7 @@ import Testing
 
 @Test func vercelMapsKnownDegradedStatusText() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let provider = VercelStatusProvider(transport: VercelFixtureTransport(response: fixture("vercel-degraded")))
+    let provider = LegacyVercelStatusProvider(transport: VercelFixtureTransport(response: fixture("vercel-degraded")))
     let result = await provider.check(at: date)
     #expect(result == .observed(ServiceObservation(condition: .degradedPerformance, activeIncidents: [], observedAt: date)))
     #expect(result.displayStatus == .degraded)
@@ -31,9 +31,9 @@ import Testing
 
 @Test func vercelRejectsMissingBlankOrUnknownStatusText() async {
     let date = Date(timeIntervalSince1970: 1_800_000_000)
-    let missing = VercelStatusProvider(transport: VercelFixtureTransport(response: fixture("vercel-missing-status")))
-    let blank = VercelStatusProvider(transport: VercelFixtureTransport(response: fixture("vercel-blank-status")))
-    let unknown = VercelStatusProvider(transport: VercelFixtureTransport(response: fixture("vercel-unknown-status")))
+    let missing = LegacyVercelStatusProvider(transport: VercelFixtureTransport(response: fixture("vercel-missing-status")))
+    let blank = LegacyVercelStatusProvider(transport: VercelFixtureTransport(response: fixture("vercel-blank-status")))
+    let unknown = LegacyVercelStatusProvider(transport: VercelFixtureTransport(response: fixture("vercel-unknown-status")))
     #expect(await missing.check(at: date) == .failed(CheckFailure(reason: .missingField(name: ".page-status h2.status"), attemptedAt: date)))
     #expect(await blank.check(at: date) == .failed(CheckFailure(reason: .missingField(name: ".page-status h2.status"), attemptedAt: date)))
     #expect(await unknown.check(at: date) == .failed(CheckFailure(reason: .unrecognizedStatus(field: ".page-status h2.status", value: "Service state changed"), attemptedAt: date)))

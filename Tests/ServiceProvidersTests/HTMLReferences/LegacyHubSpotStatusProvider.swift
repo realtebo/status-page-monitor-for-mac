@@ -1,7 +1,8 @@
 import Foundation
+@testable import StatusPageMonitor
 import SwiftSoup
 
-struct HubSpotStatusProvider: StatusProvider {
+struct LegacyHubSpotStatusProvider: StatusProvider {
     private static let pageURL = URL(string: "https://status.hubspot.com/")!
     private static let statusSelector = ".page-status .status"
     private static let incidentTitleSelector = ".unresolved-incidents .unresolved-incident .incident-title .actual-title"
@@ -32,6 +33,9 @@ struct HubSpotStatusProvider: StatusProvider {
         do {
             let response = try await transport.get(Self.pageURL)
             let document = try HTMLStatusPageParser.parse(response.body, baseURL: response.finalURL)
+            if let updates = try HTMLStatusPageParser.statuspageUpdates(in: document, at: date) {
+                return .observed(updates)
+            }
             let incidents = try activeIncidents(in: document)
             if !incidents.isEmpty {
                 return .observed(

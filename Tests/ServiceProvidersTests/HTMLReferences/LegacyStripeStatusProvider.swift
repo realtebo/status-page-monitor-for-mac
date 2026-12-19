@@ -1,7 +1,8 @@
 import Foundation
+@testable import StatusPageMonitor
 import SwiftSoup
 
-struct StripeStatusProvider: StatusProvider {
+struct LegacyStripeStatusProvider: StatusProvider {
     private static let statusPageURL = URL(string: "https://www.stripestatus.com/")!
     private static let allClearText = "All systems operational"
     private static let allClearIncidentPhrase = "Active incidents All systems operational"
@@ -20,6 +21,9 @@ struct StripeStatusProvider: StatusProvider {
         do {
             let response = try await transport.get(Self.statusPageURL)
             let document = try HTMLStatusPageParser.parse(response.body, baseURL: response.finalURL)
+            if let updates = try HTMLStatusPageParser.statuspageUpdates(in: document, at: date) {
+                return .observed(updates)
+            }
             let body = try HTMLStatusPageParser.exactlyOneElement("body", in: document)
             let bodyText = try HTMLStatusPageParser.text(of: body, selectedBy: "body")
             let normalizedBodyText = Self.normalizeWhitespace(bodyText).lowercased()

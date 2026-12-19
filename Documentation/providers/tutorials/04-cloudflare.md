@@ -1,20 +1,20 @@
 # Implementing the Cloudflare provider
 
-## 1. Select the incident feed
+## 1. Read the complete summary
 
-Cloudflare provides a dedicated JSON endpoint for the **Active incidents** section of its status page. Request `GET /api/v2/incidents/unresolved.json` through the injected `HTTPTransport`. The page-wide summary also includes maintenance and component health, which are outside this provider's scope. [Cloudflare Status API](https://www.cloudflarestatus.com/api)
+[CloudflareStatusProvider.swift](../../../Sources/ServiceProviders/BuiltIn/CloudflareStatusProvider.swift) uses the [Statuspage summary reader](../../../Sources/ServiceProviders/JSON/StatuspageSummary.swift) for [Cloudflare’s JSON feed](https://www.cloudflarestatus.com/api/v2/summary.json). The reader gets the overall indicator, incidents, scheduled maintenance and components in a single request.
 
-## 2. Parse one record per incident
+## 2. Parse active events
 
-In [CloudflareStatusProvider.swift](../../../Sources/ServiceProviders/BuiltIn/CloudflareStatusProvider.swift), require a top-level `incidents` array. Keep records in the investigating, identified, and monitoring states. Map each name to one menu entry, keeping its ID, impact, status, and newest update body when available. Ignore terminal and maintenance records. Unknown lifecycle or impact values and missing required fields produce a failed check.
+Keep the title, ID, impact, status and most recent update of each active incident. Maintenance in progress or under verification appears in blue. Future work and closed incidents stay out of the list. Events with missing or unknown impact appear in gray. An unrecognized lifecycle or a missing required field fails the check.
 
-## 3. Determine the monitoring state
+## 3. Separate services from locations
 
-An empty array means operational. Any open incident raises an issue, even when Cloudflare rates its impact as `none`. Minor impact maps to degraded performance and major or critical impact maps to major outage. With multiple open incidents, use the highest reported severity. When the last incident disappears, the next successful check reports recovery.
+Use the highest severity among the overall indicator, active events and functional components. For example, a degraded Worker service is orange and a partial outage on a functional component is red. Children of geographic groups remain visible in the regional submenu. Skip group summaries to avoid counting the same problem twice.
 
 ## 4. Verify the provider
 
-The [fixture tests](../../../Tests/ServiceProvidersTests/CloudflareProviderTests.swift) check the requested URL, incident titles, lifecycle states, and malformed responses. Fixtures with maintenance or degraded components verify that these records cannot create an alert on their own.
+The [fixture tests](../../../Tests/ServiceProvidersTests/CloudflareProviderTests.swift) check the requested URL, incident titles, lifecycle states, and malformed responses. The [contract tests](../../../Tests/ServiceProvidersTests/ProviderContractTests.swift) cover geographic groups and outages during maintenance.
 
 ```bash
 xcodebuild -project StatusPageMonitor.xcodeproj -scheme StatusPageMonitor \
